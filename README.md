@@ -75,6 +75,7 @@ One file at the root of the target repo, `astra-docs.config.json`:
 | `allowExcludedLinkPrefixes` | `[]` | Path prefixes under `source` whose excluded pages may still be linked; those links go to `repoUrl` |
 | `frontmatter.required` | `status`, `updated`, `owner` | Keys every published page must have |
 | `rowIdPattern` | codes like `ERR-12` | Regular expression for first cells that get a row id |
+| `numberedRowIds` | `{ "heading": "^(.*)$", "format": "{base}-{n}" }` | Ids for the rows of a table whose first header cell is `#` (open points, decisions): row 17 under the heading `{#to-confirm}` is `#to-confirm-17`. `heading` is a regular expression on the heading's id whose first group is `{base}`; `false` turns it off |
 | `citations` | `file-line` | How the writer cites code: `file-line` or `module`. doc-init sets `module` when the repo's `CLAUDE.md` or `AGENTS.md` forbids file paths or line numbers in docs, and prints the rule it found |
 | `profiles` | `["backend"]` | Role profiles the docs are written for, from the plugin's `profiles/` folder. Each names the page set, reading paths, sources of truth and test readers for one kind of reader. doc-init takes `--profiles`; doc-check fails on a name that does not exist |
 | `portlessName` | `<repo>-docs` | Dev URL is `https://<name>.localhost` |

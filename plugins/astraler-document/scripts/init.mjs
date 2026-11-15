@@ -19,14 +19,30 @@ import { listProfiles, profileMeta } from './profiles.mjs';
 const PLUGIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TEMPLATE = path.join(PLUGIN, 'templates/site');
 
+const USAGE = `Usage: node init.mjs [--repo <dir>] [--source docs] [--site-dir astra-docs] [--title "..."] [--tagline "..."]
+                    [--i18n-source en|vi] [--i18n-missing error|warn] [--i18n-base <git ref>]
+                    [--repo-url https://github.com/org/repo/blob/main] [--url https://docs.example.com] [--base-url /]
+                    [--exclude "internal/**"]... [--portless-name name] [--citations file-line|module]
+                    [--profiles backend,design,mobile-dev] [--update] [--no-install]
+
+Writes astra-docs.config.json at the repo root (default: the current directory; kept if it exists)
+and copies the Docusaurus site into the site directory. --help prints this and writes nothing.`;
+const VALUE_FLAGS = new Set(['repo', 'source', 'site-dir', 'title', 'tagline', 'i18n-source', 'i18n-missing', 'i18n-base',
+  'repo-url', 'url', 'base-url', 'portless-name', 'citations', 'profiles']);
+
 const args = process.argv.slice(2);
+if (args.includes('--help') || args.includes('-h')) { console.log(USAGE); process.exit(0); }
 const opt = { exclude: [] };
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
-  if (a === '--update' || a === '--no-install') opt[a.slice(2)] = true;
+  const name = a.slice(2);
+  if (a === '--update' || a === '--no-install') opt[name] = true;
   else if (a === '--exclude') opt.exclude.push(args[++i]);
-  else if (a.startsWith('--')) opt[a.slice(2)] = args[++i];
-  else { console.error(`Unknown argument: ${a}`); process.exit(2); }
+  else if (a.startsWith('--') && VALUE_FLAGS.has(name)) {
+    if (i + 1 >= args.length || args[i + 1].startsWith('--')) { console.error(`${a} needs a value\n\n${USAGE}`); process.exit(2); }
+    opt[name] = args[++i];
+  } else if (a.startsWith('-')) { console.error(`Unknown flag: ${a}\n\n${USAGE}`); process.exit(2); }
+  else { console.error(`Unknown argument: ${a}\n\n${USAGE}`); process.exit(2); }
 }
 
 const repo = path.resolve(opt.repo || process.cwd());

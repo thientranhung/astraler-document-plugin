@@ -105,6 +105,27 @@ cp "$REPO/astra-docs.config.json" "$WORK/config.saved"; setcfg profiles '["backe
 node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-nope.log" 2>&1
 has check-nope.log '[config-profile] astra-docs.config.json  unknown profile "nope"; available: backend' "doc-check reports an unknown profile"
 cp "$WORK/config.saved" "$REPO/astra-docs.config.json"
+rm -rf "$WORK/helpdir"; mkdir -p "$WORK/helpdir"
+(cd "$WORK/helpdir" && node "$PLUGIN/scripts/init.mjs" --help > "$WORK/init-help.log" 2>&1); code=$?
+[ $code -eq 0 ] && ok "init --help exits 0" || bad "init --help exits 0 (got $code)"
+has init-help.log 'Usage: node init.mjs' "init --help prints the usage"
+[ -z "$(ls -A "$WORK/helpdir")" ] && ok "init --help writes nothing" || bad "init --help writes nothing (found: $(ls -A "$WORK/helpdir"))"
+(cd "$WORK/helpdir" && node "$PLUGIN/scripts/init.mjs" -h > /dev/null 2>&1) && [ -z "$(ls -A "$WORK/helpdir")" ] && ok "init -h prints usage and writes nothing" || bad "init -h prints usage and writes nothing"
+(cd "$WORK/helpdir" && node "$PLUGIN/scripts/init.mjs" --bogus x > "$WORK/init-bogus.log" 2>&1); code=$?
+[ $code -eq 2 ] && ok "init rejects an unknown flag with exit 2" || bad "init rejects an unknown flag (exit $code)"
+has init-bogus.log 'Unknown flag: --bogus' "init names the unknown flag"
+[ -z "$(ls -A "$WORK/helpdir")" ] && ok "an unknown flag writes nothing" || bad "an unknown flag writes nothing"
+# Open-point markers may carry a note: "(cần chốt; đề xuất 200 MB)" counts as one marker.
+MK="$WORK/markers"; rm -rf "$MK"; mkdir -p "$MK/docs" "$MK/astra-docs/i18n/vi/docusaurus-plugin-content-docs/current"
+printf '{ "source": "docs", "siteDir": "astra-docs", "i18n": { "missing": "error" } }\n' > "$MK/astra-docs.config.json"
+printf -- '---\ntitle: Limits\nstatus: draft\nupdated: 2026-11-15\nowner: team\n---\n\nUpload limit *(to confirm: proposal 200 MB)*. Retry count *(to confirm)*. Window *(to confirm, see [open points](x.md))*.\n' > "$MK/docs/limits.md"
+printf -- '---\ntitle: Giới hạn\nstatus: draft\nupdated: 2026-11-15\nowner: team\n---\n\nGiới hạn tải lên *(cần chốt; đề xuất 200 MB)*. Số lần thử lại *(cần chốt số)*. Khung giờ *(cần chốt: xem điểm mở)*.\n' > "$MK/astra-docs/i18n/vi/docusaurus-plugin-content-docs/current/limits.md"
+node "$PLUGIN/scripts/i18n.mjs" stamp limits.md --repo "$MK" > /dev/null 2>&1
+node "$PLUGIN/scripts/i18n.mjs" status --repo "$MK" > "$WORK/markers.log" 2>&1
+hasnt markers.log 'translation-markers' "a marker with a note after it counts, in both languages"
+printf 'Extra (to confirm). Not a marker: (to confirmed) and (cần chốtx).\n' >> "$MK/docs/limits.md"; node "$PLUGIN/scripts/i18n.mjs" stamp limits.md --repo "$MK" > /dev/null 2>&1
+node "$PLUGIN/scripts/i18n.mjs" status --repo "$MK" > "$WORK/markers2.log" 2>&1
+has markers2.log 'the English page has 4 open-point markers and the Vietnamese page has 3' "an extra marker on one side is still reported, and look-alike words do not count"
 # Every ${CLAUDE_PLUGIN_ROOT}/path a skill or agent names must exist.
 missing=$(grep -rhoE '\$\{CLAUDE_PLUGIN_ROOT\}/[A-Za-z0-9_./-]+' "$PLUGIN/skills" "$PLUGIN/agents" "$PLUGIN/profiles" 2>/dev/null | sort -u | sed 's|^\${CLAUDE_PLUGIN_ROOT}/||; s|[.]$||' | while read -r p; do [ -e "$PLUGIN/$p" ] || echo "$p"; done)
 [ -z "$missing" ] && ok "every plugin path named in skills and agents exists" || bad "plugin paths that do not exist: $missing"
@@ -366,7 +387,7 @@ printf '\nThe retry count is 3 (to confirm).\n' >> "$REPO/docs/reference/config.
 printf '\nSố lần thử lại là 3 (to confirm).\n' >> "$REPO/$VI/reference/config.md"; I18N stamp reference/config.md > /dev/null
 expect 1 "open-point marker: the Vietnamese page must use (cần chốt), not the English words" I18N status
 has review.log "[translation-markers] $VI/reference/config.md" "reported as translation-markers"
-has review.log '1 "(to confirm)" and the Vietnamese page has 0 "(cần chốt)"' "the message gives both counts"
+has review.log 'the English page has 1 open-point markers and the Vietnamese page has 0' "the message gives both counts"
 sed -i '' 's/Số lần thử lại là 3 (to confirm)\./Số lần thử lại là 3 (cần chốt)./' "$REPO/$VI/reference/config.md"
 expect 0 "open-point marker: one (to confirm) and one (cần chốt) match" I18N status
 mv "$REPO/$VI/reference/data.md" "$WORK/data.vi.md"
@@ -541,12 +562,27 @@ cp "$ROOT/tests/fixture-design/docs/design/screens/sign-in.md" "$ROOT/tests/fixt
 for i in sign-in plants; do printf '\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\1\0\0\0\1\x08\x06\0\0\0\x1f\x15\xc4\x89\0\0\0\rIDATx\x9cc\xf8\x0f\0\0\x01\x01\0\x05\x18\xd8N\0\0\0\0IEND\xaeB`\x82' > "$REPO/docs/design/screens/img/$i.png"; done
 setcfg profiles '["backend",{"name":"design","pages":["design/**"],"requirements":["product/prd.md"],"prototype":["prototype/app.html"]}]'
 setcfg review '{"codex":"off"}'
-mkdir -p "$REPO/$VI/design/screens"; syncvi design/how-to-read.md design/screens/sign-in.md design/screens/plants.md design/screens/plants-copy.md
+mkdir -p "$REPO/$VI/design/screens"; mkdir -p "$REPO/docs/project"
+printf -- '---\ntitle: Decisions\nstatus: draft\nupdated: 2026-11-15\nowner: team\n---\n\n## Mobile PRD, 7. To confirm {#prd-mobile-app-7-to-confirm}\n\n| # | Point |\n|---|---|\n| 17 | Upload limit |\n| 18 | Retries |\n' > "$REPO/docs/project/decisions.md"
+printf -- '---\ntitle: Uses\nstatus: draft\nupdated: 2026-11-15\nowner: team\n---\n\nSee [point 17](decisions.md#prd-mobile-app-7-to-confirm-17).\n' > "$REPO/docs/project/uses.md"
+mkdir -p "$REPO/$VI/project"; syncvi project/decisions.md project/uses.md
+syncvi design/how-to-read.md design/screens/sign-in.md design/screens/plants.md design/screens/plants-copy.md
 sed -i '' '/^Another sentence\.$/d; /^Yet another sentence\.$/d' "$REPO/docs/reference/config.md"
 node "$PLUGIN/scripts/check.mjs" --repo "$REPO" > "$WORK/check-design-e2e.log" 2>&1; code=$?
 [ $code -eq 0 ] && ok "design pages build and check clean in both languages" || { bad "design pages build and check clean (exit $code)"; grep '^  \[' "$WORK/check-design-e2e.log" | head; }
 ls "$REPO/astra-docs/build/vi/design/screens/sign-in/index.html" > /dev/null 2>&1 && ok "the Vietnamese design page is built" || bad "the Vietnamese design page is built"
 has repo/astra-docs/build/design/screens/sign-in/index.html 'href=https://proto.example.com/app.html#sign-in' "a Try it link to the served prototype is kept as it is"
+has repo/astra-docs/build/project/decisions/index.html 'id=prd-mobile-app-7-to-confirm-17' "a row of a numbered table gets <heading id>-<n>"
+has repo/astra-docs/build/vi/project/decisions/index.html 'id=prd-mobile-app-7-to-confirm-17' "the translated row gets the same id"
+node --input-type=module -e "
+import r from '$REPO/astra-docs/src/rehype-row-ids.mjs';
+const td=(t)=>({type:'element',tagName:'td',properties:{},children:[{type:'text',value:t}]});
+const tree={type:'root',children:[{type:'element',tagName:'h2',properties:{id:'prd-mobile-app-7-iem-can-chot'},children:[]},
+ {type:'element',tagName:'table',properties:{},children:[{type:'element',tagName:'tr',properties:{},children:[{type:'element',tagName:'th',properties:{},children:[{type:'text',value:'#'}]}]},{type:'element',tagName:'tr',properties:{},children:[td('17')]}]}]};
+r({pattern:'^ERR-\\\\d+\$',numbered:{heading:'^(.*?)-\\\\d+-',format:'{base}-chot-{n}'}})(tree);
+console.log(tree.children[1].children[1].properties.id)" > "$WORK/rows-custom.log" 2>&1
+has rows-custom.log 'prd-mobile-app-chot-17' "numberedRowIds can derive the id from part of the heading id"
+rm -rf "$REPO/docs/project" "$REPO/$VI/project"
 rm -rf "$REPO/$VI/design" "$REPO/prototype"
 cp "$WORK/config.before-design" "$REPO/astra-docs.config.json"; rm -rf "$REPO/docs/design" "$REPO/product"
 

@@ -29,6 +29,8 @@ export const DEFAULTS = {
   portlessName: '',
   frontmatter: { required: ['status', 'updated', 'owner'] },
   rowIdPattern: '^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-\\d+$',
+  // Rows of a table whose first header cell is "#": id from the nearest heading's id. See src/rehype-row-ids.mjs.
+  numberedRowIds: { heading: '^(.*)$', format: '{base}-{n}' },
   citations: 'file-line',
   // Role profiles (plugin folder profiles/): which kinds of pages the writer plans and which readers test them.
   profiles: ['backend'],

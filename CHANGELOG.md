@@ -10,6 +10,14 @@
 - Confluence channel, two-way. Confluence has no Mermaid and no MDX, so its pages are written for Confluence, not mirrored: a diagram or interactive part becomes a short summary plus a link to the same section on the online astra-docs site (or an image when there is no site). Edits made on Confluence come back as a change to review. When both sides changed a page, neither wins on its own: the user decides.
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
 
+## 0.5.1 (2026-11-15)
+
+Fixes from the first run on a real project.
+
+- `init.mjs --help` (or `-h`) prints the usage and writes nothing. An unknown flag, or a flag without its value, exits 2 and writes nothing. Before, `--help` wrote a config file into the current directory.
+- Open-point markers may carry a note: *(to confirm: proposal 200 MB)*, *(cần chốt; đề xuất 200 MB)*, *(cần chốt số)*. `translation-markers` counts a marker by its opening words followed by `)`, `;`, `:`, `,` or a space. Before, only the bare marker counted.
+- Rows of a table whose first header cell is `#` get ids from the nearest heading: `#<heading id>-<n>`, the same in both languages, so links to one open point work. New config key `numberedRowIds` (`heading` regex, `format` with `{base}` and `{n}`) for another id format. Existing sites need `doc-init --update` to get the new row ids.
+
 ## 0.5.0 (2026-11-15)
 
 - Profile `mobile-dev`: docs for app developers and QA (build and run, architecture, screens, backend calls, feature flags and remote config, analytics events, one dev spec per feature and platform, release), checked against the code and the PRD. It follows what the company standard fixes: dev specs per platform, citing the PRD's `REQ-` ids. New rules in doc-check: `mobile-dev-requirement-unknown`, `mobile-spec-platform`, `mobile-spec-requirement`, `mobile-spec-duplicate`. Its settings are optional.

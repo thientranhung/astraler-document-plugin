@@ -11,7 +11,7 @@ owner: <person or team>
 ---
 ```
 
-A row or sentence whose value is not in the sources of truth of its profile ends with *(to confirm)* in English and *(cần chốt)* in Vietnamese, and gets a row on the open-points page.
+A row or sentence whose value is not in the sources of truth of its profile ends with *(to confirm)* in English and *(cần chốt)* in Vietnamese, and gets a row on the open-points page. A marker may carry a note after `;`, `:`, `,` or a space: *(to confirm: proposal 200 MB)*, *(cần chốt; đề xuất 200 MB)*. The check counts markers by their opening words, and the two languages must have the same count on each page.
 
 ## What the system is (home page, explanation)
 
@@ -42,6 +42,8 @@ The table holds the rows of every profile the repo uses (`profiles` in the confi
 ```
 
 Numbers are never reused. A settled point moves to the changelog with its date and decision.
+
+In a table whose first header cell is `#`, each numbered row gets an id from the heading above it: under `## To confirm {#prd-mobile-7-to-confirm}`, row 7 is `open-points.md#prd-mobile-7-to-confirm-7`. Pin the heading id so the row ids stay put; `numberedRowIds` in the config changes the format.
 
 ## Changelog (reference)
 

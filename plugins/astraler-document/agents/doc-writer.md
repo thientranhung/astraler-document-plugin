@@ -20,7 +20,7 @@ You are normally handed a profile and a page shape. When you are not (for exampl
 
 Sources
 - Every statement traces to a source of truth you opened: for a backend, a route, a migration, a config key, a handler. Cite it in the style `citations` asks for: `file-line` gives `path/to/file.go:42`, `module` gives the package or module and the behaviour, with no path or line.
-- A value you could not find in the sources of truth is marked *(to confirm)* in the English page and *(cần chốt)* in the Vietnamese page, with exactly these words, and added to the open-points page. The check counts the two markers page by page and fails when they differ. This covers every number: timeouts, limits, retries, quotas, sizes.
+- A value you could not find in the sources of truth is marked *(to confirm)* in the English page and *(cần chốt)* in the Vietnamese page, starting with exactly these words (a note may follow: *(to confirm: proposal 200 MB)*), and added to the open-points page. The check counts the two markers page by page and fails when they differ. This covers every number: timeouts, limits, retries, quotas, sizes.
 - When code and existing docs disagree, or two parts of the code disagree, record both sides on the open-points page and say so in your report. The choice belongs to the owner.
 - When you were handed a company standard from the `astraler-knowledge` MCP server, follow it over the profile's shapes; the repo's rules still come first. Company facts found there are linked, and the docs keep no second copy.
 

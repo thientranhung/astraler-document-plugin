@@ -40,6 +40,10 @@ import { excludeMatcher, parseArgs, parsePage, publishedPages, toPosix } from '.
 const bodyOf = (text) => text.replace(/\r\n/g, '\n').replace(/^---\n[\s\S]*?\n---\n*/, '').trim();
 // What a translation is a translation of: the body and the frontmatter a reader sees.
 const HASHED_KEYS = ['title', 'sidebar_label', 'description'];
+// An open-point marker: the opening words, then ")", ";", ":", "," or a space before any note.
+export const MARKER_EN = /\(to confirm(?=[)\s;:,])/gi;
+export const MARKER_VI = /\(cần chốt(?=[)\s;:,])/gi;
+
 export function sourceHash(file) {
   const text = fs.readFileSync(file, 'utf8');
   const fm = parsePage(text.replace(/\r\n/g, '\n')).frontmatter;
@@ -158,9 +162,10 @@ export function checkI18n(cfg, isExcluded) {
 
     // Open points are marked (to confirm) in English and (cần chốt) in Vietnamese; one for one.
     const count = (file, re) => (bodyOf(fs.readFileSync(file, 'utf8')).match(re) || []).length;
-    const en = count(path.join(cfg.localeDirs.en, page), /\(to confirm\)/gi);
-    const vi = count(path.join(cfg.localeDirs.vi, page), /\(cần chốt\)/gi);
-    if (en !== vi) add('translation-markers', 0, `the English page has ${en} "(to confirm)" and the Vietnamese page has ${vi} "(cần chốt)"; every open point is marked in both, with exactly these words`);
+    // A marker may carry a note: "(to confirm: proposal 200 MB)", "(cần chốt; đề xuất 200 MB)", "(cần chốt số)".
+    const en = count(path.join(cfg.localeDirs.en, page), MARKER_EN);
+    const vi = count(path.join(cfg.localeDirs.vi, page), MARKER_VI);
+    if (en !== vi) add('translation-markers', 0, `the English page has ${en} open-point markers and the Vietnamese page has ${vi}; every open point is marked in both, starting with "(to confirm" in English and "(cần chốt" in Vietnamese, optionally followed by a note`);
 
     const codes = new Set(bodyOf(fs.readFileSync(orig, 'utf8')).match(codeRe) || []);
     const missing = [...codes].filter((c) => !tranText.includes(c));

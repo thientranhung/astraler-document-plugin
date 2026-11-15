@@ -54,7 +54,7 @@ const config = {
           sidebarPath: './sidebars.js',
           exclude: cfg.excludeAll,
           beforeDefaultRemarkPlugins: [[remarkRepoLinks, { cfg, isExcluded }]],
-          rehypePlugins: [[rehypeRowIds, { pattern: cfg.rowIdPattern }]],
+          rehypePlugins: [[rehypeRowIds, { pattern: cfg.rowIdPattern, numbered: cfg.numberedRowIds }]],
         },
         blog: false,
         theme: { customCss: './src/css/custom.css' },
