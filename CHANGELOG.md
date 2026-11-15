@@ -3,11 +3,17 @@
 ## Later
 
 - Design rules that depend on the prototype's format: copy on a page matches the prototype word for word, and "Try it" links open the right state. To be built as extractors, like drift, once a real prototype shows the format.
-- Profiles `mobile-dev`, `ua` and `pm`, once the company standard has been read from `astraler-knowledge`. UA has no standard yet: lean on a third-party skill or ask the user.
-- The knowledge base has no standard yet for UI/UX docs for designers, dev specs (2.2) or UA (3.1). Revisit the profiles when one appears.
+- Profiles `ua` and `pm`. UA has no company standard yet: lean on a third-party skill or ask the user.
+- Drift extractors for mobile code (Swift, Kotlin): screens, flag keys and analytics event names against the mobile-dev reference pages.
+- The knowledge base has no standard yet for UI/UX docs for designers, a dev-spec template (2.2) or UA (3.1). Revisit the profiles when one appears.
 - Confluence channel: follow the company rules for documents in the project space (the folder tree of the mobile project document structure, plain English, the PM approves before a page is filed, old versions move to Archive).
 - Confluence channel, two-way. Confluence has no Mermaid and no MDX, so its pages are written for Confluence, not mirrored: a diagram or interactive part becomes a short summary plus a link to the same section on the online astra-docs site (or an image when there is no site). Edits made on Confluence come back as a change to review. When both sides changed a page, neither wins on its own: the user decides.
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
+
+## 0.5.0 (2026-11-15)
+
+- Profile `mobile-dev`: docs for app developers and QA (build and run, architecture, screens, backend calls, feature flags and remote config, analytics events, one dev spec per feature and platform, release), checked against the code and the PRD. It follows what the company standard fixes: dev specs per platform, citing the PRD's `REQ-` ids. New rules in doc-check: `mobile-dev-requirement-unknown`, `mobile-spec-platform`, `mobile-spec-requirement`, `mobile-spec-duplicate`. Its settings are optional.
+- A profile's review sources may combine the code and named documents (`"review": ["code", "requirements"]` in `profile.json`).
 
 ## 0.4.1 (2026-11-15)
 

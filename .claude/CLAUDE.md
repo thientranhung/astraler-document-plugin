@@ -21,6 +21,8 @@ Giúp một project ĐÃ CÓ CODE (backend là chính) có bộ tài liệu kỹ
 | `profiles/<vai>/` | Role profile: `profile.md` (bộ trang, thứ tự, đường đọc, nguồn sự thật, người đọc thử, kiểm so với gì) và `page-templates.md`; `profiles/common.md` là khuôn dùng chung; `scripts/profiles.mjs` kiểm và resolve |
 | `scripts/*.mjs` | Harness chạy bằng Node, gọi qua `${CLAUDE_PLUGIN_ROOT}`; `lib/util.mjs` dùng chung |
 | `scripts/design.mjs` | Rule kiểm cho trang của profile design (mã yêu cầu, mã màn, ảnh có ngày, mục may-change và names) |
+| `scripts/mobile.mjs`, `scripts/lib/requirements.mjs` | Rule kiểm cho dev spec của profile mobile-dev; hàm đọc mã `REQ-` dùng chung cho design và mobile-dev |
+| `tests/fixture-mobile/` | App giả cho test profile mobile-dev: PRD, mã Swift, dev spec hỏng và `fixed/` |
 | `tests/fixture-design/` | App giả (nhắc tưới cây) cho test profile design: PRD, prototype, trang hỏng và `fixed/` |
 | `scripts/extractors/` | Extractor cho drift (go-routes, go-env, sql-tables, md-routes, md-code-idents) |
 | `scripts/i18n.mjs` | Kiểm song ngữ EN/VI (thiếu bản dịch, heading, anchor, sha cũ, mã, link) và lệnh `stamp` |

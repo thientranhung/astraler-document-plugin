@@ -10,8 +10,8 @@
     {
       "name": "astraler-document",
       "source": "./plugins/astraler-document",
-      "description": "Documentation for a project, by reader role: write pages from the project's sources of truth (code for backends, requirements and prototype for design), build a bilingual Docusaurus site in place, and check it with a harness (build, links, anchors, drift, role rules, Codex review).",
-      "version": "0.4.1",
+      "description": "Documentation for a project, by reader role: write pages from the project's sources of truth (code for backends and mobile apps, requirements and prototype for design), build a bilingual Docusaurus site in place, and check it with a harness (build, links, anchors, drift, role rules, Codex review).",
+      "version": "0.5.0",
       "category": "documentation",
       "keywords": [
         "documentation",

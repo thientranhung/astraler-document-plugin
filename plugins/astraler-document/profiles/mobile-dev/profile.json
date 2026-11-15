@@ -1,0 +1,5 @@
+{
+  "review": ["code", "requirements"],
+  "required": [],
+  "entry": { "pages": ["mobile/**"], "requirements": [] }
+}

@@ -550,6 +550,33 @@ has repo/astra-docs/build/design/screens/sign-in/index.html 'href=https://proto.
 rm -rf "$REPO/$VI/design" "$REPO/prototype"
 cp "$WORK/config.before-design" "$REPO/astra-docs.config.json"; rm -rf "$REPO/docs/design" "$REPO/product"
 
+echo "10. mobile-dev profile"
+M="$WORK/mobile"; rm -rf "$M"; cp -R "$ROOT/tests/fixture-mobile" "$M"; rm -rf "$M/fixed"
+node "$PLUGIN/scripts/profiles.mjs" validate > /dev/null && grep -qx 'mobile-dev' <(node "$PLUGIN/scripts/profiles.mjs" list) && ok "the mobile-dev profile ships and validates" || bad "the mobile-dev profile ships and validates"
+node "$PLUGIN/scripts/mobile.mjs" --repo "$M" > "$WORK/mobile.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "mobile rules fail the broken dev specs" || bad "mobile rules fail the broken dev specs (exit $code)"
+has mobile.log '[mobile-dev-requirement-unknown] docs/mobile/specs/add-plant-ios.md:10  REQ-5 is not in the requirement documents' "an unknown requirement id on a dev spec is reported"
+has mobile.log '[mobile-spec-platform] docs/mobile/specs/sign-in.md:1  platform "web"' "a dev spec with an unknown platform is reported"
+has mobile.log '[mobile-spec-requirement] docs/mobile/specs/sign-in.md:1' "a dev spec that cites no requirement is reported"
+has mobile.log '[mobile-spec-duplicate] docs/mobile/specs/add-plant-ios.md:1  spec add-plant for ios is also written in docs/mobile/specs/add-plant-ios-copy.md' "two specs for one feature and platform are reported"
+hasnt mobile.log 'docs/index.md' "backend pages are left alone"
+cp -R "$ROOT/tests/fixture-mobile/fixed/." "$M/"
+node "$PLUGIN/scripts/mobile.mjs" --repo "$M" > "$WORK/mobile-fixed.log" 2>&1 && ok "mobile rules pass the fixed specs (one spec per platform)" || { bad "mobile rules pass the fixed specs"; cat "$WORK/mobile-fixed.log"; }
+node -e 'const fs=require("fs"),f=process.argv[1],c=JSON.parse(fs.readFileSync(f));delete c.profiles[1].requirements;fs.writeFileSync(f,JSON.stringify(c))' "$M/astra-docs.config.json"
+printf -- '---\ntitle: Notes\nspec: notes\nplatform: ios\nstatus: draft\nupdated: 2026-11-15\nowner: app team\n---\n\nNo requirement here.\n' > "$M/docs/mobile/specs/notes.md"
+node "$PLUGIN/scripts/mobile.mjs" --repo "$M" > "$WORK/mobile-noreq.log" 2>&1 && ok "without requirement documents, a spec need not cite one" || { bad "without requirement documents, a spec need not cite one"; cat "$WORK/mobile-noreq.log"; }
+node "$PLUGIN/scripts/profiles.mjs" resolve --repo "$M" > /dev/null 2>&1 && ok "mobile-dev needs no setting to start" || bad "mobile-dev needs no setting to start"
+node -e 'const s=require(process.argv[1]);' 2>/dev/null
+node --input-type=module -e "import {reviewSources} from '$PLUGIN/scripts/profiles.mjs'; const c={repoRoot:'.',profiles:[{name:'mobile-dev',requirements:['product/prd.md']}]}; console.log(reviewSources(c,'mobile-dev'))" > "$WORK/mobile-sources.log" 2>&1
+has mobile-sources.log 'the code in this repository, product/prd.md (requirements)' "the review checks dev specs against the code and the requirements"
+
+cp "$REPO/astra-docs.config.json" "$WORK/config.before-mobile"; mkdir -p "$REPO/docs/mobile"
+cp "$ROOT/tests/fixture-mobile/docs/mobile/specs/sign-in.md" "$REPO/docs/mobile/sign-in.md"
+setcfg profiles '["backend",{"name":"mobile-dev","pages":["mobile/**"]}]'
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-mobile.log" 2>&1
+has check-mobile.log '[mobile-spec-platform] docs/mobile/sign-in.md:1' "doc-check runs the mobile-dev rules"
+cp "$WORK/config.before-mobile" "$REPO/astra-docs.config.json"; rm -rf "$REPO/docs/mobile"
+
 echo
 [ $fail -eq 0 ] && echo "ALL PASS (logs in $WORK)" || echo "FAILED (logs in $WORK)"
 exit $fail

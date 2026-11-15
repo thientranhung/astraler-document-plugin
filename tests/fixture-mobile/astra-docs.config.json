@@ -1,0 +1,5 @@
+{
+  "source": "docs",
+  "siteDir": "astra-docs",
+  "profiles": ["backend", { "name": "mobile-dev", "pages": ["mobile/**"], "requirements": ["product/prd.md"] }]
+}

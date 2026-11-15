@@ -53,6 +53,10 @@ Each problem is one line: `[rule] file:line  message`. The last line counts the 
 | `design-screen-duplicate` | Two pages claim the same screen code | Keep one page per code; give a different screen the next free code |
 | `design-image-undated` | An image on a design page has no date in its alt text | Add the date it was captured: `![Sign in, empty (2026-11-15)](...)`. Retake it if the screen changed since |
 | `design-set-section` | No design page has the `{#may-change}` section or the `{#names}` table | Add them to the how-to-read and names pages (see `profiles/design/page-templates.md`) |
+| `mobile-dev-requirement-unknown` | A requirement id on a mobile-dev page is not in the requirement documents | Correct the id, or ask the PM whether the PRD lacks it |
+| `mobile-spec-platform` | A dev spec (`spec:` in its frontmatter) has no `platform`, or one other than `ios`, `android`, `both` | Set the platform; two native apps get one spec each |
+| `mobile-spec-requirement` | A dev spec cites no requirement id, and the profile has requirement documents | Cite the `REQ-` ids the spec implements |
+| `mobile-spec-duplicate` | Two dev specs for the same feature and platform | Merge them, or give the second its own feature name |
 | `*-undocumented`, `*-stale` | Drift between code and docs | See the doc-drift skill |
 | `review-blocker`, `review-pending` | A second model found a problem on a changed page, or answers wait for its next look | See the doc-review skill |
 | `review-required` | `review.codex` is `required` and the run used `--no-review` | Run the check without the flag |

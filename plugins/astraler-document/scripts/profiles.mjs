@@ -6,7 +6,7 @@
 //   node profiles.mjs list                              the profiles that ship with the plugin
 //
 // A profile is a folder under profiles/ with profile.md (the sections below), page-templates.md, and
-// optionally profile.json: { "review": "code" } or { "review": ["<setting>", ...], "required": ["<setting>"] },
+// optionally profile.json: { "review": "code" } or { "review": ["code" | "<setting>", ...], "required": ["<setting>"] },
 // naming the settings that hold the profile's sources of truth.
 //
 // In astra-docs.config.json an entry of "profiles" is a name, or an object with "name", "pages" (globs
@@ -65,9 +65,9 @@ export function pageProfile(cfg, rel) {
 // Sources of truth a reviewer checks a page of this profile against, as a phrase.
 export function reviewSources(cfg, name) {
   const meta = profileMeta(name);
-  if (meta.review === 'code') return 'the code in this repository';
   const e = profileEntry(cfg, name) || {};
-  const parts = meta.review.flatMap((k) => (e[k] || []).map((p) => `${p} (${k})`));
+  // "code" stands for the repository's code; any other key names a setting that lists source paths.
+  const parts = [].concat(meta.review).flatMap((k) => (k === 'code' ? ['the code in this repository'] : (e[k] || []).map((p) => `${p} (${k})`)));
   return parts.length ? parts.join(', ') : 'no source configured';
 }
 

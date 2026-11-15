@@ -21,28 +21,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../templates/site/src/site-config.mjs';
-import { excludeMatcher, parseArgs, parsePage, publishedPages, toPosix, walk } from './lib/util.mjs';
+import { excludeMatcher, parseArgs, parsePage, publishedPages, toPosix } from './lib/util.mjs';
+import { citedOnLine, knownRequirements } from './lib/requirements.mjs';
 import { pageProfile, profileEntry, profileNames } from './profiles.mjs';
-
-// The company PRD template numbers requirements REQ-1, REQ-2 (PRD Guideline and Template, Scope).
-const DEFAULT_PATTERN = '\\bREQ-\\d+\\b';
-
-function readSources(cfg, paths) {
-  let text = '';
-  for (const p of paths || []) {
-    const abs = path.resolve(cfg.repoRoot, p);
-    if (!fs.existsSync(abs)) continue;
-    const files = fs.statSync(abs).isDirectory() ? walk(abs).map((r) => path.join(abs, r)) : [abs];
-    for (const f of files) if (/\.(md|mdx|html?|txt|json|ya?ml)$/i.test(f)) text += `\n${fs.readFileSync(f, 'utf8')}`;
-  }
-  return text;
-}
 
 export function checkDesign(cfg, isExcluded) {
   if (!profileNames(cfg).includes('design')) return [];
   const entry = profileEntry(cfg, 'design');
-  const pattern = new RegExp(entry.requirementPattern || DEFAULT_PATTERN, 'g');
-  const known = new Set(readSources(cfg, entry.requirements).match(pattern) || []);
+  const known = knownRequirements(cfg, entry);
   const problems = [];
   const screens = new Map();
   const sections = new Set();
@@ -57,8 +43,7 @@ export function checkDesign(cfg, isExcluded) {
       const h = /^#{2,6}\s.*\{#([\w-]+)\}\s*$/.exec(l.raw);
       if (h && !l.code) sections.add(h[1]);
       if (l.code) continue;
-      // Ids in code spans count too: a writer may put REQ-3 in backticks.
-      for (const id of l.raw.match(pattern) || []) {
+      for (const id of citedOnLine(entry, l)) {
         cited.add(id);
         if (!known.has(id)) add('design-requirement-unknown', l.n, `${id} is not in the requirement documents (${(entry.requirements || []).join(', ')})`);
       }
