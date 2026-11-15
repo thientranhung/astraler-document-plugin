@@ -613,6 +613,29 @@ node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/
 has check-mobile.log '[mobile-spec-platform] docs/mobile/sign-in.md:1' "doc-check runs the mobile-dev rules"
 cp "$WORK/config.before-mobile" "$REPO/astra-docs.config.json"; rm -rf "$REPO/docs/mobile"
 
+echo "11. product profile"
+P_="$WORK/product"; rm -rf "$P_"; cp -R "$ROOT/tests/fixture-product" "$P_"; rm -rf "$P_/fixed"
+grep -qx 'product' <(node "$PLUGIN/scripts/profiles.mjs" list) && node "$PLUGIN/scripts/profiles.mjs" validate > /dev/null && ok "the product profile ships and validates" || bad "the product profile ships and validates"
+node "$PLUGIN/scripts/product.mjs" --repo "$P_" > "$WORK/product.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "product rules fail the broken requirement pages" || bad "product rules fail the broken requirement pages (exit $code)"
+has product.log '[product-requirement-unknown] docs/product/requirements/plants.md:11  REQ-9 is not in the requirement documents (product/prd.md)' "a requirement id missing from the PRD is reported"
+has product.log '[product-requirement-duplicate] docs/product/requirements/reminders.md:8  REQ-2 is also defined in docs/product/requirements/plants.md:10' "a requirement defined on two pages is reported"
+hasnt product.log 'REQ-3' "a requirement defined once and cited elsewhere is fine"
+cp -R "$ROOT/tests/fixture-product/fixed/." "$P_/"
+node "$PLUGIN/scripts/product.mjs" --repo "$P_" > "$WORK/product-fixed.log" 2>&1 && ok "product rules pass the fixed pages (a citation is not a definition)" || { bad "product rules pass the fixed pages"; cat "$WORK/product-fixed.log"; }
+node -e 'const fs=require("fs"),f=process.argv[1],c=JSON.parse(fs.readFileSync(f));delete c.profiles[0].requirements;fs.writeFileSync(f,JSON.stringify(c))' "$P_/astra-docs.config.json"
+node "$PLUGIN/scripts/profiles.mjs" resolve --repo "$P_" > "$WORK/product-noreq.log" 2>&1
+has product-noreq.log 'profile "product" needs "requirements"' "the product profile needs requirement documents"
+node --input-type=module -e "import {reviewSources} from '$PLUGIN/scripts/profiles.mjs'; console.log(reviewSources({profiles:[{name:'product',requirements:['product/prd.md'],decisions:['product/decisions.md']}]},'product'))" > "$WORK/product-sources.log" 2>&1
+has product-sources.log 'product/prd.md (requirements), product/decisions.md (decisions)' "the review checks product pages against the requirements and the decisions, not the code"
+hasnt product-sources.log 'the code' "product pages are not checked against code"
+cp "$REPO/astra-docs.config.json" "$WORK/config.before-product"; mkdir -p "$REPO/docs/product" "$REPO/product"
+cp "$ROOT/tests/fixture-product/product/prd.md" "$REPO/product/prd.md"; cp "$ROOT/tests/fixture-product/docs/product/requirements/plants.md" "$REPO/docs/product/plants.md"
+setcfg profiles '["backend",{"name":"product","pages":["product/**"],"requirements":["product/prd.md"]}]'
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-product.log" 2>&1
+has check-product.log '[product-requirement-unknown] docs/product/plants.md:11' "doc-check runs the product rules"
+cp "$WORK/config.before-product" "$REPO/astra-docs.config.json"; rm -rf "$REPO/docs/product" "$REPO/product"
+
 echo
 [ $fail -eq 0 ] && echo "ALL PASS (logs in $WORK)" || echo "FAILED (logs in $WORK)"
 exit $fail

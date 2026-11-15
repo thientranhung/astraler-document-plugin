@@ -22,6 +22,8 @@ Giúp một project ĐÃ CÓ CODE (backend là chính) có bộ tài liệu kỹ
 | `scripts/*.mjs` | Harness chạy bằng Node, gọi qua `${CLAUDE_PLUGIN_ROOT}`; `lib/util.mjs` dùng chung |
 | `scripts/design.mjs` | Rule kiểm cho trang của profile design (mã yêu cầu, mã màn, ảnh có ngày, mục may-change và names) |
 | `scripts/mobile.mjs`, `scripts/lib/requirements.mjs` | Rule kiểm cho dev spec của profile mobile-dev; hàm đọc mã `REQ-` dùng chung cho design và mobile-dev |
+| `scripts/product.mjs` | Rule kiểm cho trang của profile product (mã yêu cầu có trong PRD, mỗi mã định nghĩa một chỗ) |
+| `tests/fixture-product/` | App giả cho test profile product: PRD, decision log, trang yêu cầu hỏng và `fixed/` |
 | `tests/fixture-mobile/` | App giả cho test profile mobile-dev: PRD, mã Swift, dev spec hỏng và `fixed/` |
 | `tests/fixture-design/` | App giả (nhắc tưới cây) cho test profile design: PRD, prototype, trang hỏng và `fixed/` |
 | `scripts/extractors/` | Extractor cho drift (go-routes, go-env, sql-tables, md-routes, md-code-idents) |

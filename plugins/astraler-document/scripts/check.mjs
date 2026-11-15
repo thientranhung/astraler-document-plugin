@@ -5,7 +5,7 @@
 //
 //   1. lint    source pages in both languages (frontmatter, bare tags, duplicate headings, links),
 //              the profiles in the config, and the rules of the design (design.mjs) and mobile-dev
-//              (mobile.mjs) profiles when they are on
+//              (mobile.mjs) and product (product.mjs) profiles when they are on
 //      i18n    every page has a translation with the same headings, ids and codes, and is not stale
 //   2. build   docusaurus build; a failed build or any Docusaurus warning is an error
 //   3. links   every internal link and #anchor in the built HTML, in both languages
@@ -30,6 +30,7 @@ import { checkI18n } from './i18n.mjs';
 import { checkConfigProfiles } from './profiles.mjs';
 import { checkDesign } from './design.mjs';
 import { checkMobile } from './mobile.mjs';
+import { checkProduct } from './product.mjs';
 import { fileURLToPath } from 'node:url';
 
 const opt = parseArgs(process.argv.slice(2), ['no-build', 'no-drift', 'no-review', 'no-codex', 'json']);
@@ -49,7 +50,7 @@ const section = (name, problems, note = '') => {
 };
 
 let translations = '';
-section('lint', [...checkConfigProfiles(cfg), ...lint(cfg, isExcluded), ...checkDesign(cfg, isExcluded), ...checkMobile(cfg, isExcluded)]);
+section('lint', [...checkConfigProfiles(cfg), ...lint(cfg, isExcluded), ...checkDesign(cfg, isExcluded), ...checkMobile(cfg, isExcluded), ...checkProduct(cfg, isExcluded)]);
 {
   const r = checkI18n(cfg, isExcluded);
   section('i18n', r.problems, ` (${r.summary})`);

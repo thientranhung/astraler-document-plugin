@@ -1,0 +1,5 @@
+{
+  "review": ["requirements", "decisions"],
+  "required": ["requirements"],
+  "entry": { "pages": ["product/**"], "requirements": [], "decisions": [] }
+}

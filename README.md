@@ -2,7 +2,7 @@
 
 A Claude Code plugin for documenting a project for the people who read it: backend developers, designers, and more roles to come. It writes Diátaxis pages from the project's sources of truth (the code for a backend, the requirement documents and prototype for design), builds a Docusaurus 3 site in place from the repository's docs folder, and checks its own work with a harness: build, links, anchors, drift between docs and code, and a review of changed pages by a second model (OpenAI Codex).
 
-Profiles shipped: `backend`, `design` and `mobile-dev`. UA, PM and a Confluence channel are planned; see the changelog.
+Profiles shipped: `backend`, `design`, `mobile-dev` and `product`. UA and a Confluence channel are planned; see the changelog.
 
 ## Install
 
@@ -87,7 +87,7 @@ The target repo's `CLAUDE.md` and `AGENTS.md` are read first by every skill, and
 
 ## Role profiles
 
-What to write depends on who reads it. A profile, in `profiles/<name>/`, holds the page set, the writing order, the reading paths for the home page, the sources of truth, the readers for doc-reader-test, and what the review checks against, plus the shape of each page. The writer agent, the harness and the site are the same for every profile. Shipped: `backend`, `design` and `mobile-dev`.
+What to write depends on who reads it. A profile, in `profiles/<name>/`, holds the page set, the writing order, the reading paths for the home page, the sources of truth, the readers for doc-reader-test, and what the review checks against, plus the shape of each page. The writer agent, the harness and the site are the same for every profile. Shipped: `backend`, `design`, `mobile-dev` and `product`.
 
 A profile entry in the config is a name, or an object that says which pages belong to it and where its sources are:
 
@@ -100,6 +100,8 @@ A page belongs to the first profile whose `pages` match it, else to the first pr
 With `design` on, doc-check also runs the design rules (`scripts/design.mjs`): every requirement id on a design page exists in the requirement documents (`design-requirement-unknown`), a screen page (`screen: <code>` in its frontmatter) cites at least one (`design-screen-requirement`), screen codes are unique (`design-screen-duplicate`), every image has a date in its alt text (`design-image-undated`), and the set has a `{#may-change}` section and a `{#names}` table (`design-set-section`).
 
 With `mobile-dev` on, doc-check runs its rules (`scripts/mobile.mjs`) on dev specs, the pages with `spec: <feature>` and `platform: ios | android | both` in their frontmatter: requirement ids exist (`mobile-dev-requirement-unknown`), the platform is one of the three (`mobile-spec-platform`), a spec cites a requirement when the profile lists requirement documents (`mobile-spec-requirement`), and there is one spec per feature and platform (`mobile-spec-duplicate`). Its settings are all optional; the review checks its pages against the code and the requirement documents.
+
+`product` is for requirement docs, often before code exists: requirements by area, non-functional requirements, non-goals, the planned data model and architecture, decisions. It needs `requirements` (files in the repo) and takes `decisions`; the review checks its pages against those documents, not against code. doc-check runs its rules (`scripts/product.mjs`): every requirement id exists in the requirement documents (`product-requirement-unknown`), and each is defined on one page only (`product-requirement-duplicate`).
 
 The standard that applies is chosen in this order: the target repo's `CLAUDE.md` and `AGENTS.md`, then the company standard from the `astraler-knowledge` MCP server when it answers, then the profile.
 

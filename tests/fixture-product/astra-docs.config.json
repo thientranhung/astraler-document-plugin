@@ -1,0 +1,5 @@
+{
+  "source": "docs",
+  "siteDir": "astra-docs",
+  "profiles": [{ "name": "product", "requirements": ["product/prd.md"], "decisions": ["product/decisions.md"] }]
+}

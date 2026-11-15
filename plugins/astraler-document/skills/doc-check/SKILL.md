@@ -57,6 +57,8 @@ Each problem is one line: `[rule] file:line  message`. The last line counts the 
 | `mobile-spec-platform` | A dev spec (`spec:` in its frontmatter) has no `platform`, or one other than `ios`, `android`, `both` | Set the platform; two native apps get one spec each |
 | `mobile-spec-requirement` | A dev spec cites no requirement id, and the profile has requirement documents | Cite the `REQ-` ids the spec implements |
 | `mobile-spec-duplicate` | Two dev specs for the same feature and platform | Merge them, or give the second its own feature name |
+| `product-requirement-unknown` | A requirement id on a product page is not in the requirement documents | Correct the id, or ask the PM whether the PRD lacks it; never add a requirement the PRD does not have |
+| `product-requirement-duplicate` | A requirement id is defined on two pages (a table row starting with it, a `REQ-n:` list item, or a heading) | Keep the definition on one page and link to its row from the other: `[REQ-2](plants.md#REQ-2)` |
 | `*-undocumented`, `*-stale` | Drift between code and docs | See the doc-drift skill |
 | `review-blocker`, `review-pending` | A second model found a problem on a changed page, or answers wait for its next look | See the doc-review skill |
 | `review-required` | `review.codex` is `required` and the run used `--no-review` | Run the check without the flag |
