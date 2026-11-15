@@ -1,0 +1,2 @@
+# <check> <key>  # reason
+routes GET /healthz  # liveness probe, not part of the public API

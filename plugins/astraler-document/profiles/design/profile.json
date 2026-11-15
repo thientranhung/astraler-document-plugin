@@ -1,0 +1,5 @@
+{
+  "review": ["requirements", "prototype"],
+  "required": ["requirements"],
+  "entry": { "pages": ["design/**"], "requirements": [], "prototype": [] }
+}

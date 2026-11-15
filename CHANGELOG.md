@@ -1,0 +1,87 @@
+# Changelog
+
+## Later
+
+- Design rules that depend on the prototype's format: copy on a page matches the prototype word for word, and "Try it" links open the right state. To be built as extractors, like drift, once a real prototype shows the format.
+- Profiles `mobile-dev`, `ua` and `pm`, once the company standard has been read from `astraler-knowledge`. UA has no standard yet: lean on a third-party skill or ask the user.
+- Realign `design` with the company standard once `astraler-knowledge` can be read; it was built before that.
+- Confluence channel, two-way. Confluence has no Mermaid and no MDX, so its pages are written for Confluence, not mirrored: a diagram or interactive part becomes a short summary plus a link to the same section on the online astra-docs site (or an image when there is no site). Edits made on Confluence come back as a change to review. When both sides changed a page, neither wins on its own: the user decides.
+- A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
+
+## 0.4.0 (2026-11-15)
+
+- Role profiles. What to write now comes from a profile in `profiles/<name>/` (page set, writing order, reading paths, sources of truth, test readers, what the review checks against, page shapes). New config key `profiles`, default `["backend"]`, so existing repos behave as before. doc-init takes `--profiles`; doc-check reports `config-profile` for a name that does not exist. `scripts/profiles.mjs` lists, validates and resolves profiles.
+- Profile `design`: pages that explain UI and UX to designers (how to read the design docs with what may change, names, app structure, screens, flows, catalog, screen map), checked against the requirement documents and the prototype. New rules in doc-check: `design-requirement-unknown`, `design-screen-requirement`, `design-screen-duplicate`, `design-image-undated`, `design-set-section`. A design entry without `requirements` is a `config-profile` problem.
+- An entry of `profiles` may be an object with `pages` and the profile's settings; each page belongs to one profile. The Codex review prompt names each page's sources of truth, so a design page is no longer checked against code.
+- The review prompt gives each page's sources on a line of its own under the path. A finding whose `page` still carries that line is matched to its page, so it cannot slip past the gate.
+- doc-init writes a profile that has settings as an entry to fill (for design: `pages`, `requirements`, `prototype`) and says which setting is still empty.
+- Design pages link to the running prototype by full URL. A link to the prototype's file in the repo becomes a repository link and opens the source.
+- The page shapes moved from `skills/doc-write/page-templates.md` to `profiles/backend/page-templates.md`, and the shared ones to `profiles/common.md`.
+- doc-write asks the `astraler-knowledge` MCP server for the company standard when its tools are available and follows it over the profile; without the server it uses the profile and says so.
+- The plugin moved to `plugins/astraler-document/` in its repo, so installing it no longer copies tests and dev-session files. It is listed in the `astraler-plugins` marketplace.
+- The company standard comes from the `astraler-knowledge` MCP server, which the `astraler-knowledge` plugin provides; this plugin declares no server of its own, so users who install both sign in once. Optional: without it the built-in profiles apply.
+
+## 0.3.5 (2026-11-14)
+
+- Open points are marked *(to confirm)* in English pages and *(cần chốt)* in Vietnamese pages. New rule `translation-markers`: the two pages must carry the same number of markers.
+- doc-init sets `citations: module` when the repo's `CLAUDE.md` or `AGENTS.md` forbids file paths or line numbers in docs, and prints the rule it found. New flag `--citations`.
+- `doc-write` and `doc-review`: the main session runs the check itself after the last edit and reports the real last line; a subagent's report of a clean check does not count.
+
+## 0.3.4 (2026-11-14)
+
+Fixes from running the skills in real sessions on a copy of the test fixture.
+
+- `doc-write` now names the `astraler-document:doc-writer` agent and its `subagent_type`, for a single page too. Before, a session wrote the page itself and skipped the agent's rules.
+- The last line of `doc-check` counts problems by rule (`2 problem(s): translation-stale x1, broken-link x1`). Before, a session that cut the output short reported the wrong reason for a red check.
+- New flag `--no-codex` for `check.mjs` and `review.mjs auto`: the review step runs without ever calling Codex, passes when every changed page was already reviewed in its current form, and reports `review-pending` otherwise. Before, a session that was told not to call Codex could not finish a check under `review.codex: required`.
+- The `doc-writer` agent links a new page from the reading path on the home page.
+- `doc-review`: fixing a finding includes updating and stamping the translation; `review.mjs respond` prints the next step and whether it costs a Codex call; the skill points to `review.mjs gate` for closing a review without one. Before, a session left the review open and the translation stale.
+
+## 0.3.3 (2026-11-14)
+
+- New config key `i18n.base`: the git ref that decides which pages are new or changed for the translation rule. doc-init sets it to the repo's main branch (origin's default branch, else `main` or `master`, else `HEAD`) and prints it, so a new page without a translation stays an error after it is committed on a working branch. A ref that does not exist falls back to `HEAD` with a warning.
+- `review.base` is unchanged (`HEAD`): the Codex review still sees only pages changed since the last commit.
+
+## 0.3.2 (2026-11-14)
+
+- With `i18n.missing: warn`, a page that is new or changed against `review.base` in git (untracked files included) must have a translation: `translation-missing` is an error for it. Only older, untouched pages are warnings. Outside git all missing translations are warnings and the check says so.
+- With Vietnamese as the original, the warning for a page that has no English file lists the links that point at it, since that page is not published in either language.
+
+## 0.3.1 (2026-11-14)
+
+- New config key `i18n.missing` (`error` or `warn`, default `error`). With `warn`, a page without a translation is a warning: doc-check can be clean, the Codex review still runs, and the last line ends with `translations: N/M pages`. All other bilingual rules stay errors for translated pages. doc-init sets `warn` for a repo that has pages in one language only.
+- A translated page that links to a page with no translation yet now links to that page's URL in the same language, where the original's text is served, so the build no longer warns about it.
+- `source_sha256` now covers the original's body plus `title`, `sidebar_label` and `description`. Existing translations need `i18n.mjs stamp` once after upgrading.
+- A translated page can use the images and attached files of its original through the same relative path; before, a relative image in a translated page failed the build.
+- `tests/restamp-fixtures.sh` rewrites the hashes in the Vietnamese fixture pages.
+
+## 0.3.0 (2026-11-14)
+
+Breaking for sites set up with an earlier version: run doc-init with `--update` after upgrading.
+
+- The site is always bilingual: English at `/`, Vietnamese at `/vi/`, with a language switch. Vietnamese pages live in `<siteDir>/i18n/vi/docusaurus-plugin-content-docs/current/`. New config key `i18n.source` (`en` or `vi`, default `en`) names the original language. The `locale` key is no longer used.
+- New script `scripts/i18n.mjs` and a bilingual step in doc-check: `translation-missing`, `translation-orphan`, `translation-headings`, `translation-anchor`, `translation-stale` (`source_sha256` in the translation's frontmatter), `translation-codes`, `translation-link`. `i18n.mjs stamp` records that a translation is current.
+- Links in a translated page resolve as if the page sat in the docs folder, so a translation keeps its original's relative links.
+- Copy page labels, the Markdown copies (`/md/` and `/vi/md/`) and the search index follow the language of the page.
+- `llms.txt` and `llms-full.txt` are built for each language, linked from the footer and the Copy page menu, and checked by doc-check (rule `llms`).
+- The Codex review covers pages in the original language only.
+- Default site directory is `astra-docs/` (was `docs-site/`) and the config file is `astra-docs.config.json`. `docs-site.config.json` is still read, and init suggests renaming it. A repo whose config names another `siteDir` is unaffected.
+- No LICENSE file, on purpose: internal use.
+
+## 0.2.1 (2026-11-14)
+
+- `review.maxRounds` now defaults to 3 (was 2): a review may call Codex up to three times.
+- README, `doc-init` and the output of `init.mjs` state that the Codex review is on by default, that it uses ChatGPT quota, and how to turn it off for one repo.
+- README lists the limit of the gate: it guards the process and does not stop a writer that edits the review records.
+
+## 0.2.0 (2026-11-14)
+
+- New skill `doc-review` and script `scripts/review.mjs`: changed pages are reviewed against the code by the OpenAI Codex CLI, and each finding is settled as fixed, rejected with evidence, or escalated to the open-points page.
+- `doc-check` runs the review as its last step when the mechanical checks are clean. New config key `review` (`codex`: `required`, `optional`, `off`; default `optional`) and new flag `--no-review`. The last line of `doc-check` now says what happened to the review.
+- The `doc-writer` agent's definition of done includes settling review blockers.
+- Site template: `reviews/.raw` is ignored by git.
+- Tests: the review gate is covered in `tests/run.sh` with a fake `codex`; `tests/codex-live.sh` runs it against the real CLI.
+
+## 0.1.0 (2026-11-14)
+
+- First version: `doc-init`, `doc-write`, `doc-check`, `doc-drift`, `doc-reader-test`, agents `doc-writer` and `doc-reader`, Docusaurus site template, Go and SQL drift extractors.

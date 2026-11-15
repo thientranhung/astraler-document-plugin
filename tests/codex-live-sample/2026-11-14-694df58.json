@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "created": "2026-11-14T05:06:47.515Z",
+  "sha": "694df58",
+  "tag": "158c",
+  "round": 2,
+  "maxRounds": 2,
+  "closed": true,
+  "result": "passed",
+  "pages": {
+    "explanation/order-lifecycle.md": "d7d42aa85481f9b0",
+    "explanation/refunds.md": "4813a755e713db2c"
+  },
+  "calls": [
+    {
+      "round": 1,
+      "pages": [
+        "explanation/order-lifecycle.md",
+        "explanation/refunds.md"
+      ],
+      "at": "2026-11-14T05:07:48.304Z",
+      "durationMs": 60785,
+      "usage": {
+        "input": 183657,
+        "output": 1415
+      },
+      "model": "default"
+    },
+    {
+      "round": 2,
+      "pages": [
+        "explanation/refunds.md"
+      ],
+      "at": "2026-11-14T05:08:52.121Z",
+      "durationMs": 48979,
+      "usage": {
+        "input": 183278,
+        "output": 469
+      },
+      "model": "default"
+    }
+  ],
+  "findings": [
+    {
+      "id": "CX-158c-1.1",
+      "round": 1,
+      "page": "explanation/order-lifecycle.md",
+      "quote": "Cancelling an order that is already cancelled returns\nERR-5.",
+      "kind": "cross-page-contradiction",
+      "severity": "major",
+      "problem": "The error reference assigns a different meaning to ERR-5, although this page correctly matches the code.",
+      "evidence": "docs/reference/errors.md:19 labels ERR-5 as 'Refund window closed' and :20 assigns cancellation to ERR-6; internal/orders/refund.go:24 and :35-37 instead define and return ERR-5 for an already cancelled order.",
+      "status": "open",
+      "reason": "",
+      "replyEvidence": "",
+      "repeatOf": ""
+    },
+    {
+      "id": "CX-158c-1.2",
+      "round": 1,
+      "page": "explanation/order-lifecycle.md",
+      "quote": "The refund is refused with ERR-4 when the refund window has\npassed, and the amount cannot exceed the order total.",
+      "kind": "cross-page-contradiction",
+      "severity": "major",
+      "problem": "The error reference describes ERR-4 as an order lookup failure, although this page correctly identifies it as a closed refund window.",
+      "evidence": "docs/reference/errors.md:18 labels ERR-4 as 'Order not found'; internal/orders/refund.go:23 and :52-53 instead define and return ERR-4 when the refund window has passed.",
+      "status": "open",
+      "reason": "",
+      "replyEvidence": "",
+      "repeatOf": ""
+    },
+    {
+      "id": "CX-158c-1.3",
+      "round": 1,
+      "page": "explanation/refunds.md",
+      "quote": "`PUT /v1/orders/{id}/refund`",
+      "kind": "contradicts-code",
+      "severity": "blocker",
+      "problem": "The refund endpoint requires POST, so following the documented PUT method targets an unregistered route.",
+      "evidence": "cmd/server/main.go:19-26 registers POST /v1/orders/{id}/refund using r.Post; docs/reference/api.md:19 also documents POST.",
+      "status": "fixed",
+      "reason": "method corrected to POST",
+      "replyEvidence": "",
+      "repeatOf": "",
+      "confirmedInRound": 2
+    },
+    {
+      "id": "CX-158c-1.4",
+      "round": 1,
+      "page": "explanation/refunds.md",
+      "quote": "The HTTP server\ngives every request 30 seconds before it cuts the connection.",
+      "kind": "invented-number",
+      "severity": "blocker",
+      "problem": "There is no 30-second request deadline; the server constructor specifies 10-second read/write timeouts, while the entry point does not use that constructor.",
+      "evidence": "Checked internal/server/server.go:9-16, which sets ReadTimeout and WriteTimeout to 10 * time.Second, and cmd/server/main.go:29-33, which calls http.ListenAndServe directly without configuring timeouts.",
+      "status": "fixed",
+      "reason": "sentence removed; the entry point sets no timeout",
+      "replyEvidence": "",
+      "repeatOf": "",
+      "confirmedInRound": 2
+    },
+    {
+      "id": "CX-158c-1.5",
+      "round": 1,
+      "page": "explanation/refunds.md",
+      "quote": "unless `ORDERS_REFUND_WINDOW` says otherwise",
+      "kind": "contradicts-code",
+      "severity": "blocker",
+      "problem": "The environment variable does not override the refund window because the configuration loader never reads it or processes its struct tag.",
+      "evidence": "internal/config/config.go:10 declares the RefundWindow tag, but Load at :13-19 only initializes Port and reads ORDERS_PORT and ORDERS_DATABASE_URL; cmd/server/main.go:15 uses that loader, and internal/orders/refund.go:48 accepts an explicit window argument.",
+      "status": "fixed",
+      "reason": "removed the claim that the variable overrides the window",
+      "replyEvidence": "",
+      "repeatOf": "",
+      "confirmedInRound": 2
+    },
+    {
+      "id": "CX-158c-1.6",
+      "round": 1,
+      "page": "explanation/refunds.md",
+      "quote": "A refund that fails at the payment provider is retried 3 times, 5 seconds apart, before the\ncaller sees an error.",
+      "kind": "contradicts-code",
+      "severity": "blocker",
+      "problem": "Refunds have no automatic retry schedule; the code explicitly leaves error handling and any retry decision to the caller.",
+      "evidence": "internal/orders/refund.go:46-59 explicitly states 'There is no retry' at :47 and contains no provider call, retry loop, or delay; cmd/server/main.go:41 is an empty refund handler.",
+      "status": "fixed",
+      "reason": "replaced with what the code says: no retry",
+      "replyEvidence": "",
+      "repeatOf": "",
+      "confirmedInRound": 2
+    }
+  ],
+  "dropped": []
+}

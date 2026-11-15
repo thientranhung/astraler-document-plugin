@@ -1,0 +1,73 @@
+---
+name: doc-review
+description: Have a second model (the OpenAI Codex CLI) review changed documentation pages against their sources of truth (the code, or the requirement documents and prototype for design pages), then settle each finding as fixed, rejected with evidence, or escalated to a person. Use after doc-check is clean and before docs work is called done, or to continue a review that is still open.
+argument-hint: "[pages to review]"
+---
+
+# doc-review
+
+The model that wrote a page should not be the only one that approved it. This step gives the changed pages to Codex, which reads them and their sources of truth (named per page from its profile) with no notes or reasoning from the writer, and returns findings. The gate stays closed until every blocker is settled.
+
+Only pages in the original language (`i18n.source`) are sent. Translations are checked mechanically by doc-check and never go to Codex.
+
+Each Codex call uses the ChatGPT quota of whoever is logged in to the `codex` CLI. Say so to the user before the first call in a session. A review of two pages on a small repo took about a minute per call.
+
+## Settings
+
+`review` in `astra-docs.config.json`:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `codex` | `optional` | The review is on by default. `required`: no Codex means the check cannot pass (exit 2). `optional`: no Codex means the review is skipped and the final line says NOT REVIEWED. `off`: never called |
+| `maxRounds` | `3` | Codex calls per review: the first look, then up to two more at pages whose findings were answered |
+| `base` | `HEAD` | Git ref the changed pages are compared with |
+| `model` | Codex default | Passed to `codex exec -m` |
+| `timeoutMinutes` | `20` | Per call |
+
+## Steps
+
+1. Read the target repo's `CLAUDE.md` and `AGENTS.md`; their rules win over this skill.
+
+2. Make the mechanical checks pass first: `node "${CLAUDE_PLUGIN_ROOT}/scripts/check.mjs" --no-review` reports no problem other than `review-required`. Codex is not called on a tree that lint, build, links or drift still reject.
+
+3. Run the review from the target repo:
+
+   ```bash
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/review.mjs" auto
+   ```
+
+   `auto` reviews pages that changed against `base` and have not been reviewed in their current form. To review named pages instead, in a repo without git or after a commit: `review.mjs run --pages reference/api.md guides/deploy.md`, or `run --all`.
+
+   Exit code 0 means passed or skipped, 1 means findings block the gate, 2 means it could not run. The record is `<siteDir>/reviews/<date>-<sha>.md`, with a `.json` beside it that the script reads.
+
+4. Settle every blocker. Each finding has an id (`CX-1a2b-1.3`), the page, a quoted passage, what is wrong, and the evidence Codex found in the sources. Open the source it names and decide:
+
+   - The finding is right. Correct the page so the quoted passage is gone, make the same correction in its translation and run `node "${CLAUDE_PLUGIN_ROOT}/scripts/i18n.mjs" stamp <page>`, then:
+     `review.mjs respond <id> fixed --reason "what changed"`
+   - The page is right. Find the source that supports it, then:
+     `review.mjs respond <id> rejected --reason "..." --evidence "<the source that supports the page>"`
+
+   Cite evidence in the style `citations` in the config asks for. `fixed` is refused while the quoted passage is still on the page. Answer major and minor findings the same way; they are listed as notes, do not block, and can still be answered after the review has closed.
+
+5. See what is left. `review.mjs respond` prints the next step, and `review.mjs gate` evaluates the review without calling Codex: use it whenever another call is not wanted or no round remains. When answers wait for another look and a round remains, run `review.mjs auto` again; that is one more Codex call. Codex looks again at the pages whose blockers were answered, and this repeats until the gate passes or `maxRounds` is used up. A blocker marked fixed passes if Codex does not raise it again. A rejected blocker passes only if Codex, looking again without seeing the rejection, does not raise it again.
+
+6. If Codex raises a rejected blocker a second time, or a blocker is still disputed after the last round, the two models disagree and a person decides. Add a row to the open-points page that contains the finding id, both positions and the evidence for each, then:
+   `review.mjs respond <id> escalated --reason "..."`
+
+   The gate then passes and its result line names the escalation. Tell the user which points wait for them.
+
+## What the script enforces
+
+| Rule | Why |
+|---|---|
+| A finding is dropped unless it names a reviewed page, quotes text that is on that page, and gives evidence. Dropped findings are listed in the record | Codex can misquote or wander off the pages it was given |
+| `fixed` fails while the quoted passage is still on the page | A response is checked against the page |
+| `rejected` needs `--evidence`, and holds only after Codex has looked again | The writer cannot overrule the reviewer alone |
+| `escalated` needs the finding id on a published page, and is accepted only after a repeat or the last round | The disagreement is written where a person will read it |
+| Unchanged pages are not sent twice, and the round count is kept in the record | Quota |
+
+The prompt tells Codex to stay out of `<siteDir>/reviews/` so that earlier answers do not influence it. The read-only sandbox does not hide that folder, so this depends on Codex following the instruction.
+
+## Done when
+
+`review.mjs gate` (or `auto`) exits 0 and its last line starts with `doc-review: passed`, and doc-check, run after it, is clean (`check.mjs --no-build --no-codex` finishes the check without any further Codex call). Run that check yourself after your last edit, also when a subagent made the fixes, and paste the real last line of both commands in your report. If it says `skipped`, report that the pages were not reviewed and why.

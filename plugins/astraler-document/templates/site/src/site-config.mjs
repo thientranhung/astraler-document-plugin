@@ -1,0 +1,156 @@
+// Loads astra-docs.config.json (the one config file of the astraler-document plugin).
+// Used by the Docusaurus site and by the plugin's check/drift scripts, so both agree on
+// what the source directory is and which pages are excluded. Node builtins only.
+import fs from 'node:fs';
+import path from 'node:path';
+
+const toPosix = (p) => p.split(path.sep).join('/');
+
+export const CONFIG_NAME = 'astra-docs.config.json';
+// Name used before 0.3.0. Still read, so an existing repo keeps working until the file is renamed.
+export const LEGACY_CONFIG_NAME = 'docs-site.config.json';
+
+export const DEFAULTS = {
+  source: 'docs',
+  siteDir: 'astra-docs',
+  title: 'Documentation',
+  tagline: '',
+  // The site always has English (default locale, served at /) and Vietnamese (served at /vi/).
+  // source: the language pages are written in first; the other language is the translation.
+  // missing: 'error' fails the check for a page without a translation; 'warn' only reports it,
+  // for a repo that is still being translated.
+  // base: git ref that decides which pages count as new or changed for the translation rule.
+  i18n: { source: 'en', missing: 'error', base: 'HEAD' },
+  url: 'http://localhost',
+  baseUrl: '/',
+  repoUrl: '',
+  exclude: [],
+  allowExcludedLinkPrefixes: [],
+  portlessName: '',
+  frontmatter: { required: ['status', 'updated', 'owner'] },
+  rowIdPattern: '^[A-Z][A-Z0-9]*(-[A-Z0-9]+)*-\\d+$',
+  citations: 'file-line',
+  // Role profiles (plugin folder profiles/): which kinds of pages the writer plans and which readers test them.
+  profiles: ['backend'],
+  knowledge: null,
+  drift: { enabled: false, ignoreFile: 'docs-drift.ignore', checks: [] },
+  // Cross-check by a second model (Codex CLI), on by default: 'optional' runs it when the codex CLI is
+  // installed and logged in and skips with a warning otherwise; 'required' fails without it; 'off' never calls it.
+  review: { codex: 'optional', maxRounds: 3, base: 'HEAD', model: '', timeoutMinutes: 20 },
+};
+
+// Docusaurus drops its own default excludes when `exclude` is set, so they are re-added here.
+export const DOCUSAURUS_DEFAULT_EXCLUDE = [
+  '**/_*.{js,jsx,ts,tsx,md,mdx}',
+  '**/_*/**',
+  '**/*.test.{js,jsx,ts,tsx}',
+  '**/__tests__/**',
+  '**/node_modules/**',
+];
+
+export function findConfig(startDir) {
+  let dir = path.resolve(startDir);
+  for (;;) {
+    for (const name of [CONFIG_NAME, LEGACY_CONFIG_NAME]) {
+      const file = path.join(dir, name);
+      if (fs.existsSync(file)) return file;
+    }
+    const up = path.dirname(dir);
+    if (up === dir) return null;
+    dir = up;
+  }
+}
+
+export function loadConfig(startDir = process.cwd(), explicitFile) {
+  const file = explicitFile ? path.resolve(explicitFile) : findConfig(startDir);
+  if (!file || !fs.existsSync(file)) {
+    throw new Error(`${CONFIG_NAME} not found from ${startDir}. Run doc-init first.`);
+  }
+  const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const cfg = {
+    ...DEFAULTS,
+    ...raw,
+    frontmatter: { ...DEFAULTS.frontmatter, ...(raw.frontmatter || {}) },
+    drift: { ...DEFAULTS.drift, ...(raw.drift || {}) },
+    review: { ...DEFAULTS.review, ...(raw.review || {}) },
+    i18n: { ...DEFAULTS.i18n, ...(raw.i18n || {}) },
+  };
+  if (!cfg.baseUrl.startsWith('/')) cfg.baseUrl = `/${cfg.baseUrl}`;
+  if (!cfg.baseUrl.endsWith('/')) cfg.baseUrl += '/';
+  cfg.repoUrl = String(cfg.repoUrl || '').replace(/\/+$/, '');
+  if (!['error', 'warn'].includes(cfg.i18n.missing)) throw new Error(`i18n.missing must be "error" or "warn" in ${path.basename(file)}`);
+  if (!['en', 'vi'].includes(cfg.i18n.source)) throw new Error(`i18n.source must be "en" or "vi" in ${path.basename(file)}`);
+  const repoRoot = path.dirname(file);
+  const sourceDir = path.resolve(repoRoot, cfg.source);
+  const siteDirAbs = path.resolve(repoRoot, cfg.siteDir);
+  // English pages are the docs folder (Docusaurus' default locale). Vietnamese pages sit where
+  // Docusaurus reads translations from; it has no setting to read them from anywhere else.
+  const localeDirs = { en: sourceDir, vi: path.join(siteDirAbs, VI_DIR) };
+  const translation = cfg.i18n.source === 'en' ? 'vi' : 'en';
+  const rel = (d) => toPosix(path.relative(repoRoot, d));
+  return {
+    ...cfg,
+    configFile: file,
+    repoRoot,
+    sourceDir,
+    siteDirAbs,
+    localeDirs,
+    originalLocale: cfg.i18n.source,
+    translationLocale: translation,
+    originalDir: localeDirs[cfg.i18n.source],
+    translationDir: localeDirs[translation],
+    originalRel: rel(localeDirs[cfg.i18n.source]),
+    translationRel: rel(localeDirs[translation]),
+    excludeAll: [...DOCUSAURUS_DEFAULT_EXCLUDE, ...cfg.exclude],
+  };
+}
+
+export const VI_DIR = 'i18n/vi/docusaurus-plugin-content-docs/current';
+
+// Which language a page file belongs to, and its path relative to that language's folder.
+export function localeOf(cfg, file) {
+  for (const locale of ['vi', 'en']) {
+    const dir = cfg.localeDirs[locale];
+    if (file === dir || file.startsWith(dir + path.sep)) return { locale, dir, rel: toPosix(path.relative(dir, file)) };
+  }
+  return null;
+}
+
+
+// Classifies a relative link found in a source page.
+//   outside  -> target is outside the docs source directory (repoPath is set)
+//   excluded -> target is a docs file that the site does not publish
+//   inside   -> a normal docs page or asset
+//   skip     -> not a relative file link (external URL, absolute path, bare #anchor)
+export function classifyLink(cfg, isExcluded, fromFile, url) {
+  if (!url || /^([a-z][a-z0-9+.-]*:|\/\/|\/|#|\?)/i.test(url)) return { kind: 'skip' };
+  const m = /^([^#?]*)(.*)$/.exec(url);
+  let rel;
+  try { rel = decodeURI(m[1]); } catch { rel = m[1]; }
+  // A translated page keeps the links of its original, so the link is resolved as if the page sat
+  // at the same place in the docs folder. `local` is the target inside the page's own language.
+  const at = localeOf(cfg, fromFile);
+  const logicalFrom = at ? path.join(cfg.sourceDir, at.rel) : fromFile;
+  const abs = path.resolve(path.dirname(logicalFrom), rel);
+  const suffix = m[2];
+  const repoPath = toPosix(path.relative(cfg.repoRoot, abs));
+  const inSource = abs === cfg.sourceDir || abs.startsWith(cfg.sourceDir + path.sep);
+  if (!inSource) return { kind: 'outside', abs, repoPath, suffix };
+  const docPath = toPosix(path.relative(cfg.sourceDir, abs));
+  if (isExcluded(docPath)) {
+    const allowed = cfg.allowExcludedLinkPrefixes.some((p) => docPath.startsWith(p));
+    return { kind: 'excluded', abs, repoPath, docPath, suffix, allowed };
+  }
+  return { kind: 'inside', abs, docPath, suffix, local: at ? path.join(at.dir, docPath) : abs };
+}
+
+// URL path (without baseUrl) of a docs page, for linking to a page that has no translation yet:
+// Docusaurus still serves it under the other language with the original's text.
+export function pagePath(file, docPath) {
+  const m = /^---\n([\s\S]*?)\n---/.exec(fs.readFileSync(file, 'utf8'));
+  const slug = m && /^slug:\s*(\S+)/m.exec(m[1]);
+  if (slug) return `/${slug[1].replace(/^['"]|['"]$/g, '').replace(/^\/+|\/+$/g, '')}/`.replace('//', '/');
+  const parts = docPath.replace(/\.mdx?$/, '').split('/').map((s) => s.replace(/^\d+[-_.]\s*/, ''));
+  if (/^(index|readme)$/i.test(parts[parts.length - 1])) parts.pop();
+  return `/${parts.join('/')}${parts.length ? '/' : ''}`;
+}

@@ -1,0 +1,5 @@
+{
+  "source": "docs",
+  "siteDir": "astra-docs",
+  "profiles": ["backend", { "name": "design", "pages": ["design/**"], "requirements": ["product/prd.md"], "prototype": ["prototype/app.html"] }]
+}

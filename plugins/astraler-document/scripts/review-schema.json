@@ -1,0 +1,28 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["findings", "pages_reviewed", "summary"],
+  "properties": {
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["page", "quote", "kind", "severity", "problem", "evidence"],
+        "properties": {
+          "page": { "type": "string" },
+          "quote": { "type": "string" },
+          "kind": {
+            "type": "string",
+            "enum": ["contradicts-code", "not-in-code", "invented-number", "cross-page-contradiction", "undefined-term", "mixed-diataxis", "missing-to-confirm"]
+          },
+          "severity": { "type": "string", "enum": ["blocker", "major", "minor"] },
+          "problem": { "type": "string" },
+          "evidence": { "type": "string" }
+        }
+      }
+    },
+    "pages_reviewed": { "type": "array", "items": { "type": "string" } },
+    "summary": { "type": "string" }
+  }
+}

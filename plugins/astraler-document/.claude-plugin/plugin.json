@@ -1,0 +1,18 @@
+{
+  "name": "astraler-document",
+  "version": "0.4.0",
+  "description": "Documentation for a project, by reader role: write pages from the project's sources of truth (code for backends, requirements and prototype for design), build a bilingual Docusaurus site in place, and check it with a harness (build, links, anchors, drift, role rules, Codex review).",
+  "author": {
+    "name": "Astraler Technology"
+  },
+  "keywords": [
+    "documentation",
+    "docusaurus",
+    "diataxis",
+    "backend",
+    "design",
+    "ux",
+    "astra-docs",
+    "drift"
+  ]
+}

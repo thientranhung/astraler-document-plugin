@@ -1,0 +1,48 @@
+# Page shapes shared by every profile
+
+One shape per page. Headings are shown in English; in the Vietnamese page translate the heading text and keep the same pinned id. Every page starts with this frontmatter (a translation also carries `source_sha256`, written by `i18n.mjs stamp`):
+
+```yaml
+---
+title: <page title>
+status: draft        # draft | in review | approved
+updated: 2026-01-31
+owner: <person or team>
+---
+```
+
+A row or sentence whose value is not in the sources of truth of its profile ends with *(to confirm)* in English and *(cần chốt)* in Vietnamese, and gets a row on the open-points page.
+
+## What the system is (home page, explanation)
+
+Frontmatter also has `slug: /`. Keep it to half a page.
+
+```markdown
+<Two or three sentences: what the system does, for whom, and what it depends on.>
+
+## Read by role {#read-by-role}
+
+| Role | Read in this order |
+|---|---|
+| New backend developer | [Run locally](...) → [One request, end to end](...) → [API](...) → [Data](...) |
+| Integrator calling the API | [API](...) → [Error codes](...) |
+| Operator on call | [Deploy](...) → [Runbooks](...) → [Configuration](...) |
+
+## What it does not do {#out-of-scope}
+```
+
+The table holds the rows of every profile the repo uses (`profiles` in the config), one row per reader role. Adding a profile adds its rows; the rows of the other profiles stay. Each path has five to eight pages, in order. A role whose path cannot be filled yet shows the pages that exist.
+
+## Open points (reference)
+
+```markdown
+| # | Point | Proposal | Where |
+|---|---|---|---|
+| 7 | Refund window is 72h in config but the handler rejects after 48h | Keep 72h, fix the handler | [Configuration](reference/config.md#variables) |
+```
+
+Numbers are never reused. A settled point moves to the changelog with its date and decision.
+
+## Changelog (reference)
+
+Newest first. One line per change to the docs or a decision taken, with its date. This is where history, removed features and settled open points go.

@@ -1,0 +1,22 @@
+{
+  "enabled": true,
+  "ignoreFile": "docs-drift.ignore",
+  "checks": [
+    {
+      "name": "routes",
+      "code": { "extractor": "go-routes", "include": ["**/*.go"], "exclude": ["**/*_test.go"] },
+      "docs": { "extractor": "md-routes", "include": ["reference/api.md"] }
+    },
+    {
+      "name": "env",
+      "code": { "extractor": "go-env", "include": ["**/*.go"], "exclude": ["**/*_test.go"] },
+      "docs": { "extractor": "md-code-idents", "include": ["reference/config.md"], "where": "first-cell" }
+    },
+    {
+      "name": "tables",
+      "code": { "extractor": "sql-tables", "include": ["migrations/**/*.sql"] },
+      "docs": { "extractor": "md-code-idents", "include": ["reference/data.md"], "pattern": "^[a-z][a-z0-9_]*$", "where": "headings" },
+      "direction": "code-to-docs"
+    }
+  ]
+}

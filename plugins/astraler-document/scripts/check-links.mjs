@@ -1,0 +1,107 @@
+// Checks every internal link and #anchor in the built site against the HTML that was built.
+// Docusaurus' own anchor check cannot see ids added by rehype plugins (row ids), so it is off
+// and this runs instead. Returns a list of { rule, file, line, message }.
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ASSET = /\.(svg|png|jpe?g|gif|webp|ico|json|xml|css|js|txt|pdf|woff2?)$/i;
+const attr = (name) => new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'g');
+const unescape = (s) => s.replace(/&amp;/g, '&').replace(/&#x27;|&#39;/g, "'").replace(/&quot;/g, '"');
+
+export function checkLinks(cfg) {
+  const build = path.join(cfg.siteDirAbs, 'build');
+  const problems = [];
+  if (!fs.existsSync(path.join(build, 'index.html'))) {
+    return [{ rule: 'no-home', file: cfg.source, line: 0, message: 'the build has no home page; give one page "slug: /" in its frontmatter' }];
+  }
+  const pages = new Map();
+  (function walk(dir) {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (e.name.endsWith('.html')) pages.set(p, fs.readFileSync(p, 'utf8'));
+    }
+  })(build);
+  const ids = new Map();
+  for (const [p, html] of pages) {
+    ids.set(p, new Set([...html.matchAll(attr('id'))].map((m) => unescape(m[1] ?? m[2] ?? m[3]))));
+  }
+  const origin = 'http://site.invalid';
+  const seen = new Set();
+  for (const [p, html] of pages) {
+    const relPage = path.relative(build, p).split(path.sep).join('/');
+    if (relPage.endsWith('404.html')) continue;
+    const pageUrl = new URL(cfg.baseUrl + relPage.replace(/index\.html$/, ''), origin);
+    // Inside a Vietnamese page's article, a link back into the English site is a translation slip.
+    const viPage = relPage.startsWith('vi/');
+    const articleStart = html.indexOf('<article');
+    const articleEnd = html.indexOf('</article>');
+    for (const m of html.matchAll(attr('href'))) {
+      const href = unescape(m[1] ?? m[2] ?? m[3]);
+      if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(href)) continue;
+      let url;
+      try { url = new URL(href, pageUrl); } catch { continue; }
+      if (!url.pathname.startsWith(cfg.baseUrl)) continue;
+      let rel;
+      try { rel = decodeURIComponent(url.pathname.slice(cfg.baseUrl.length)); } catch { rel = url.pathname.slice(cfg.baseUrl.length); }
+      const add = (why) => {
+        const key = `${relPage} -> ${href}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        problems.push({ rule: 'broken-link', file: `${cfg.siteDir}/build/${relPage}`, line: 0, message: `link to ${href} ${why}` });
+      };
+      if (ASSET.test(rel)) continue;
+      if (viPage && m.index > articleStart && m.index < articleEnd && !rel.startsWith('vi/') && rel !== 'vi') {
+        const key = `${relPage} => ${href}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          problems.push({ rule: 'translation-link', file: `${cfg.siteDir}/build/${relPage}`, line: 0, message: `link to ${href} leaves the Vietnamese site and lands on the English page` });
+        }
+        continue;
+      }
+      let target = path.join(build, rel);
+      if (rel === '' || rel.endsWith('/')) target = path.join(target, 'index.html');
+      else if (!pages.has(target) && pages.has(path.join(target, 'index.html'))) target = path.join(target, 'index.html');
+      if (!pages.has(target)) {
+        // Non-HTML files (the exported .md copies) only need to exist.
+        if (!/\.html?$/.test(rel) && fs.existsSync(target) && fs.statSync(target).isFile()) continue;
+        add('has no page');
+        continue;
+      }
+      const anchor = url.hash ? decodeURIComponent(url.hash.slice(1)) : '';
+      if (anchor && !ids.get(target).has(anchor)) add(`has no anchor "#${anchor}" on the target page`);
+    }
+  }
+  return { problems, pageCount: pages.size };
+}
+
+// llms.txt and llms-full.txt, once per language: both exist, every URL in llms.txt is a Markdown
+// file that was built, and both list exactly the published pages.
+export function checkLlms(cfg, expectedPages) {
+  const problems = [];
+  const site = `${cfg.url.replace(/\/+$/, '')}${cfg.baseUrl}`;
+  for (const locale of ['en', 'vi']) {
+    const root = path.join(cfg.siteDirAbs, 'build', locale === 'vi' ? 'vi' : '');
+    const shown = (f) => `${cfg.siteDir}/build/${locale === 'vi' ? 'vi/' : ''}${f}`;
+    const add = (f, message) => problems.push({ rule: 'llms', file: shown(f), line: 0, message });
+    const read = (f) => (fs.existsSync(path.join(root, f)) ? fs.readFileSync(path.join(root, f), 'utf8') : null);
+    const index = read('llms.txt');
+    const full = read('llms-full.txt');
+    if (index === null) add('llms.txt', 'was not built');
+    if (full === null) add('llms-full.txt', 'was not built');
+    if (index !== null) {
+      const urls = [...index.matchAll(/^- \[[^\]]*\]\(([^)\s]+)\)/gm)].map((m) => m[1]);
+      for (const u of urls) {
+        const file = u.startsWith(site) ? path.join(cfg.siteDirAbs, 'build', decodeURIComponent(u.slice(site.length))) : null;
+        if (!file || !fs.existsSync(file)) add('llms.txt', `lists ${u}, which is not a file in the build`);
+        else if (locale === 'vi' && !u.startsWith(`${site}vi/`)) add('llms.txt', `lists ${u}, which is not a Vietnamese page`);
+      }
+      if (urls.length !== expectedPages) add('llms.txt', `lists ${urls.length} page(s), the site publishes ${expectedPages}`);
+    }
+    if (full !== null) {
+      const n = (full.match(/^Source: \S+$/gm) || []).length;
+      if (n !== expectedPages) add('llms-full.txt', `holds ${n} page(s), the site publishes ${expectedPages}`);
+    }
+  }
+  return problems;
+}

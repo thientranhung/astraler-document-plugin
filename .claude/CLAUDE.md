@@ -1,0 +1,63 @@
+# astraler-document (repo phát triển plugin)
+
+Repo này là mã nguồn của Claude Code plugin `astraler-document`. Phiên mở ở đây là phiên **phát triển plugin**: không phải phiên viết tài liệu cho một project. Vai mặc định là Builder, mô tả đầy đủ ở `.claude/agents/builder.md` (đọc file đó khi mở phiên, hoặc chạy `claude --agent builder`).
+
+## Plugin làm gì
+
+Giúp một project ĐÃ CÓ CODE (backend là chính) có bộ tài liệu kỹ thuật và site docs: viết trang theo Diátaxis từ code, dựng site Docusaurus 3 tại chỗ từ thư mục docs, kiểm bằng harness (lint, build, link, anchor, lệch code, kiểm chéo bằng Codex). Hướng đi (anh Thiện chốt 2026-11-15):
+- Dùng được cho mọi loại project và mọi vai: backend, mobile dev, design (tài liệu giải thích UI/UX, wireframe), UA, PM. Vai là dữ liệu (role profile: bộ trang, đường đọc, nguồn sự thật, người đọc thử), không phải mỗi vai một agent.
+- Chuẩn tài liệu: luật repo đích, rồi chuẩn công ty trên MCP `astraler-knowledge` (server do plugin `astraler-knowledge` khai, plugin này không khai lại; không bắt buộc; có thì theo đúng chuẩn), rồi khuôn có sẵn của plugin. Vai chưa có chuẩn (UA) thì dựa skill bên thứ ba hoặc hỏi người dùng.
+- Hai kênh từ cùng một nguồn Markdown trong repo: site astra-docs (trực quan, không bó khung) và Confluence, đồng bộ hai chiều.
+- Nội dung plugin (skill, agent, script, template, README, CHANGELOG, test) không nêu tên project hay đường dẫn cá nhân nào. Project thật chỉ để tham khảo khi thiết kế. Test chặn bằng danh sách tên ở `tests/private-names.txt` (không commit).
+
+## Bản đồ repo
+
+| Đường dẫn | Là gì |
+|---|---|
+| `plugins/astraler-document/` | Thư mục plugin (thứ được cài): `.claude-plugin/plugin.json`, `skills/`, `agents/`, `scripts/`, `profiles/`, `templates/`. Các đường dẫn dưới đây nằm trong thư mục này, trừ `tests/` và `CHANGELOG.md` |
+| `.claude-plugin/marketplace.json` | Marketplace cục bộ để thử (`source: "./plugins/astraler-document"`). Bản phát hành nằm trong marketplace `astraler-plugins` |
+| `skills/<tên>/SKILL.md` | Lệnh `/astraler-document:<tên>`: doc-init, doc-write, doc-check, doc-drift, doc-review, doc-reader-test |
+| `agents/` | Agent đi kèm plugin: `doc-writer`, `doc-reader` (người dùng plugin gọi, không phải Builder) |
+| `profiles/<vai>/` | Role profile: `profile.md` (bộ trang, thứ tự, đường đọc, nguồn sự thật, người đọc thử, kiểm so với gì) và `page-templates.md`; `profiles/common.md` là khuôn dùng chung; `scripts/profiles.mjs` kiểm và resolve |
+| `scripts/*.mjs` | Harness chạy bằng Node, gọi qua `${CLAUDE_PLUGIN_ROOT}`; `lib/util.mjs` dùng chung |
+| `scripts/design.mjs` | Rule kiểm cho trang của profile design (mã yêu cầu, mã màn, ảnh có ngày, mục may-change và names) |
+| `tests/fixture-design/` | App giả (nhắc tưới cây) cho test profile design: PRD, prototype, trang hỏng và `fixed/` |
+| `scripts/extractors/` | Extractor cho drift (go-routes, go-env, sql-tables, md-routes, md-code-idents) |
+| `scripts/i18n.mjs` | Kiểm song ngữ EN/VI (thiếu bản dịch, heading, anchor, sha cũ, mã, link) và lệnh `stamp` |
+| `scripts/review.mjs`, `review-prompt.md`, `review-schema.json` | Codex gate: gọi codex CLI, lưu trạng thái ở `<siteDir>/reviews/`, luật gate |
+| `tests/restamp-fixtures.sh` | Ghi lại `source_sha256` cho bản VI của các fixture sau khi sửa bản gốc |
+| `tests/fake-codex.sh` | Codex giả cho `tests/run.sh`, không tốn quota |
+| `tests/codex-live.sh`, `tests/codex-live-sample/` | Chạy gate với Codex thật (tốn quota) và biên bản một lần chạy |
+| `tests/live-run-sample/` | Kết quả một lần chạy thật qua phiên Claude (doc-write, doc-review với Codex, doc-reader-test) |
+| `tests/fixture-review/` | Hai trang cho test review: một sai cố ý, một đúng |
+| `templates/site/` | Site Docusaurus chép vào repo đích khi `doc-init` (mặc định `astra-docs/`, cấu hình `astra-docs.config.json`); `src/plugin-export-md.mjs` xuất md từng trang, `llms.txt`, `llms-full.txt` cho mỗi ngôn ngữ |
+| `tests/run.sh` | Bộ test end-to-end trên `tests/fixture` (lỗi cố ý) và `tests/fixture-fixed` |
+| `tests/screens/` | Ảnh chụp kiểm bằng trình duyệt |
+| `CHANGELOG.md` | Lịch sử phiên bản |
+
+Nguồn gốc: rút từ site tài liệu của một dự án thật và hướng dẫn viết tài liệu backend đi kèm. Đường dẫn, project cấm thử và tên phiên điều phối nằm ở `.claude/local.md` (không commit). Chỉ đọc tham khảo, không sửa ở đó.
+
+## Lệnh hay dùng
+
+```bash
+bash tests/run.sh                          # test toàn bộ, phải ALL PASS
+claude plugin validate . --strict && claude plugin validate plugins/astraler-document --strict   # marketplace và plugin
+claude --plugin-dir "$PWD/plugins/astraler-document" -p "..."  # nạp thử plugin trong một phiên thật (tốn ít token, dùng --model haiku)
+```
+
+## Luật của repo
+
+- Mọi thay đổi hành vi phải có test trong `tests/run.sh`. Phần gọi model (Codex, agent) thì test logic bằng output giả; chỉ gọi model thật khi cần chứng minh, và báo số lần gọi.
+- Xong một thay đổi: `tests/run.sh` ALL PASS và `plugin validate --strict` qua, rồi mới báo xong.
+- Đổi hành vi người dùng thấy: tăng `version` trong `plugin.json` theo semver, ghi `CHANGELOG.md`, cập nhật README và SKILL liên quan.
+- Tài liệu plugin sinh ra luôn có hai bản EN và VI, EN là mặc định (`i18n.source` mặc định `en`).
+- Nội dung plugin (skill, agent, README, script) viết tiếng Anh. Trao đổi với anh Thiện bằng tiếng Việt.
+- Không cài plugin vào cấu hình máy (`~/.claude/settings.json`, marketplaces), không sửa `~/.claude/`. Thử bằng `--plugin-dir`.
+- Không commit, push, publish khi anh Thiện chưa bảo.
+- Không sửa repo của project khác. Thử trên project thật thì chép sang `/tmp` hoặc được anh cho phép rõ.
+- Dev server qua portless (`portless.json`, đọc `PORT`/`HOST`), dọn bằng `portless prune` sau khi xong.
+- Văn bản: không gạch ngang dài, không in đậm trang trí; rà bằng skill `humanizer:humanizer`.
+
+## Phát hành
+
+Version ghi ở 3 chỗ phải khớp: `plugins/astraler-document/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, và entry `astraler-document` trong repo marketplace `thientranhung/astraler-plugins` (chỉ sửa entry của mình, cập nhật bảng README bên đó). Các bước: test và validate; đổi version; thêm mục CHANGELOG; commit; `git tag -a vX.Y.Z`; push cả tag; `gh release create vX.Y.Z --notes-file <mục changelog>`; sửa entry ở astraler-plugins, validate, commit, push.

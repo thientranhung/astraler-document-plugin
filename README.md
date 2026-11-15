@@ -1,0 +1,168 @@
+# astraler-document
+
+A Claude Code plugin for documenting a project for the people who read it: backend developers, designers, and more roles to come. It writes Diátaxis pages from the project's sources of truth (the code for a backend, the requirement documents and prototype for design), builds a Docusaurus 3 site in place from the repository's docs folder, and checks its own work with a harness: build, links, anchors, drift between docs and code, and a review of changed pages by a second model (OpenAI Codex).
+
+Profiles shipped: `backend` and `design`. Mobile dev, UA and a Confluence channel are planned; see the changelog.
+
+## Install
+
+From Astraler's marketplace (private repos: needs a GitHub account with access, `gh auth login`):
+
+```
+/plugin marketplace add thientranhung/astraler-plugins
+/plugin install astraler-document@astraler-plugins
+```
+
+To try a local checkout instead: `claude --plugin-dir plugins/astraler-document`, or `/plugin marketplace add <path of this repository>` and `/plugin install astraler-document@astraler-document`.
+
+The site needs Node 20 or newer. `portless` is optional and gives the dev server a named URL.
+
+For Astraler's company documentation standards, also install `astraler-knowledge@astraler-plugins`. It brings the `astraler-knowledge` MCP server (`https://knowledge.astraler.com/mcp`, OAuth: authorize it once with `/mcp`). It is optional: when its tools are there, doc-write asks them for the standard of the role (`search_knowledge` with scope `company`) and follows it; without them the plugin's built-in page shapes apply.
+
+## Layout
+
+The plugin is the folder `plugins/astraler-document/` (skills, agents, scripts, profiles, site template); that folder is what gets installed. Tests and fixtures stay in `tests/` at the repo root.
+
+## The three main commands
+
+| Command | What it does |
+|---|---|
+| `/astraler-document:doc-init` | Reads the repo's rules, writes `astra-docs.config.json`, and scaffolds the site next to the existing docs folder. Pages stay where they are. |
+| `/astraler-document:doc-write <page or area>` | Takes stock of the code, plans the page set, and has the `doc-writer` agent write one page at a time from fixed page shapes. |
+| `/astraler-document:doc-check` | Lints the Markdown, builds the site, checks every link and anchor in the built HTML, runs drift checks when they are on, and ends with the Codex review of changed pages. Exit code 0 means clean. |
+
+Three more:
+
+| Command | What it does |
+|---|---|
+| `/astraler-document:doc-drift` | Compares routes, environment variables and tables in the code with what the docs list. Off until configured. |
+| `/astraler-document:doc-review` | Sends changed pages to the Codex CLI, which checks them against the code without seeing the writer's notes. Each finding is then fixed, rejected with evidence, or escalated to a person. |
+| `/astraler-document:doc-reader-test` | Sends `doc-reader` agents through the docs, each as one role with one goal and no access to the code, and collects where they got stuck. |
+
+The scripts also run without Claude, from anywhere inside the target repo (`<plugin>` is the installed plugin folder, `plugins/astraler-document` in this repo):
+
+```bash
+node <plugin>/scripts/check.mjs     # the whole harness
+node <plugin>/scripts/drift.mjs     # drift only
+node <plugin>/scripts/review.mjs    # Codex review only
+```
+
+## What the site has
+
+- Docusaurus 3 with its default theme, built from the docs folder in place, in English and Vietnamese
+- `.md` files parsed as CommonMark, so `{...}` in prose does not break the build
+- Offline search, client redirects for old slugs (`redirects.json`), Mermaid diagrams
+- A Copy page button on every page, with View as Markdown and Download .md; the clean Markdown copies are served under `/md/`
+- Row ids on code tables: a row whose first cell is `ERR-12` can be linked as `#ERR-12`
+- Links that leave the docs folder rewritten to the repository URL
+- `portless.json`, and a dev server that reads `PORT` and `HOST` from the environment
+
+## Configuration
+
+One file at the root of the target repo, `astra-docs.config.json`:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `source` | `docs` | Folder that holds the Markdown |
+| `siteDir` | `astra-docs` | Where the Docusaurus site lives; must be outside `source` |
+| `title`, `tagline` | repo name | Shown in the navbar and page titles |
+| `i18n.source` | `en` | The language pages are written in first: `en` or `vi`. The other language is the translation |
+| `i18n.base` | main branch | Git ref that decides which pages are new or changed for the translation rule. doc-init picks origin's default branch, else `main` or `master`, else `HEAD`. A ref that does not exist falls back to `HEAD` with a warning. Separate from `review.base`, which stays `HEAD` |
+| `i18n.missing` | `error` | `error`: a page without a translation fails the check. `warn`, for a repo still being translated: only a new or changed page without a translation fails, older untouched ones are listed. doc-init sets `warn` when it finds one language only |
+| `url`, `baseUrl` | `http://localhost`, `/` | Where the site is served |
+| `repoUrl` | empty | For example `https://github.com/org/repo/blob/main`. Links that leave `source` point here; when empty they become plain text |
+| `exclude` | `[]` | Globs relative to `source` that are not published |
+| `allowExcludedLinkPrefixes` | `[]` | Path prefixes under `source` whose excluded pages may still be linked; those links go to `repoUrl` |
+| `frontmatter.required` | `status`, `updated`, `owner` | Keys every published page must have |
+| `rowIdPattern` | codes like `ERR-12` | Regular expression for first cells that get a row id |
+| `citations` | `file-line` | How the writer cites code: `file-line` or `module`. doc-init sets `module` when the repo's `CLAUDE.md` or `AGENTS.md` forbids file paths or line numbers in docs, and prints the rule it found |
+| `profiles` | `["backend"]` | Role profiles the docs are written for, from the plugin's `profiles/` folder. Each names the page set, reading paths, sources of truth and test readers for one kind of reader. doc-init takes `--profiles`; doc-check fails on a name that does not exist |
+| `portlessName` | `<repo>-docs` | Dev URL is `https://<name>.localhost` |
+| `drift` | off | `enabled`, `ignoreFile`, `checks`; see `skills/doc-drift/SKILL.md` |
+| `review` | `codex: optional`, `maxRounds: 3` | Cross-check by Codex, on by default: `codex` is `required`, `optional` or `off`; also `maxRounds`, `base`, `model`, `timeoutMinutes`. See `skills/doc-review/SKILL.md` |
+| `knowledge` | `null` | Reserved, unused. The company standard is read from the `astraler-knowledge` MCP server directly |
+
+The target repo's `CLAUDE.md` and `AGENTS.md` are read first by every skill, and their rules win.
+
+## Role profiles
+
+What to write depends on who reads it. A profile, in `profiles/<name>/`, holds the page set, the writing order, the reading paths for the home page, the sources of truth, the readers for doc-reader-test, and what the review checks against, plus the shape of each page. The writer agent, the harness and the site are the same for every profile. Shipped: `backend` and `design`.
+
+A profile entry in the config is a name, or an object that says which pages belong to it and where its sources are:
+
+```json
+"profiles": ["backend", { "name": "design", "pages": ["design/**"], "requirements": ["product/prd.md"], "prototype": ["prototype/app.html"] }]
+```
+
+A page belongs to the first profile whose `pages` match it, else to the first profile without `pages`. The Codex review is told each page's sources: the code for a backend page, the requirement documents and prototype for a design page.
+
+With `design` on, doc-check also runs the design rules (`scripts/design.mjs`): every requirement id on a design page exists in the requirement documents (`design-requirement-unknown`), a screen page (`screen: <code>` in its frontmatter) cites at least one (`design-screen-requirement`), screen codes are unique (`design-screen-duplicate`), every image has a date in its alt text (`design-image-undated`), and the set has a `{#may-change}` section and a `{#names}` table (`design-set-section`).
+
+The standard that applies is chosen in this order: the target repo's `CLAUDE.md` and `AGENTS.md`, then the company standard from the `astraler-knowledge` MCP server when it answers, then the profile.
+
+## Two languages
+
+Every site has English at `/` and Vietnamese at `/vi/`, with a language switch in the navbar. English pages are the docs folder. Vietnamese pages mirror it, file for file, under `<siteDir>/i18n/vi/docusaurus-plugin-content-docs/current/`. `i18n.source` says which language is written first; the other is its translation.
+
+doc-check fails when the two drift apart:
+
+| Rule | Meaning |
+|---|---|
+| `translation-missing`, `translation-orphan` | A page exists in one language only |
+| `translation-headings` | The translation has a different number or level of headings |
+| `translation-anchor` | A translated heading has a different id from the original heading at the same position, so `#anchor` links break in that language. Pin the original's id: `## Tiêu đề {#the-original-id}` |
+| `translation-stale` | The original's body, `title`, `sidebar_label` or `description` changed after the translation was made (`source_sha256` in the translation's frontmatter no longer matches). `status`, `updated` and `owner` do not count |
+| `translation-codes` | A code such as `ERR-12` in the original is missing from the translation |
+| `translation-markers` | An open point is marked *(to confirm)* in English and *(cần chốt)* in Vietnamese; the two pages must have the same number of them |
+| `translation-link` | A Vietnamese page links into the English site |
+
+A repo that is still being translated sets `i18n.missing` to `warn`. A missing translation is then a warning for a page that is unchanged against `i18n.base` in git (the repo's main branch, chosen by doc-init, so a page stays new after it is committed on a working branch), and still an error for a page that is new or was just edited (untracked files count as new). Outside a git repository every missing translation is a warning, and the check says it could not tell new pages from old. In this mode the last line of doc-check ends with `translations: N/M pages`, and the Codex review still runs. Every other rule keeps failing for pages that are translated.
+
+With English as the original, the Vietnamese site shows a page's English text until it is translated, and links to it from translated pages keep working. With Vietnamese as the original this does not hold: Docusaurus builds only pages that exist in English, so a Vietnamese page without an English file is not published in either language, and links to it break. The warning for such a page lists every link that points at it.
+
+A translation keeps the same relative links as its original. After updating a translation, record it with `node <plugin>/scripts/i18n.mjs stamp <page>`.
+
+## Files for AI tools
+
+Each build writes, per language, the files proposed at llmstxt.org:
+
+- `/llms.txt` and `/vi/llms.txt`: the site title and a list of every page by sidebar group, each linking to the page's clean Markdown copy with a one-line description.
+- `/llms-full.txt` and `/vi/llms-full.txt`: every published page in one Markdown file, in sidebar order, each starting with its title and source URL. Internal links are absolute and excluded pages are left out.
+
+The footer and the Copy page menu link to both. If the site sits behind a password, an outside AI tool cannot fetch these files itself: download the file and hand it to the tool.
+
+## The Codex review
+
+Lint, build, link and drift checks cannot tell whether a sentence is true. For that, doc-check ends by handing the changed pages to the `codex` CLI in a read-only sandbox. Codex gets the page list and the repository, and returns findings that each quote the page and cite the code. The script drops any finding whose quote is not on the page. The writer then answers each blocker: fix it, reject it with evidence, or, after Codex has raised it twice, escalate it to the open-points page for a person. Records are kept in `<siteDir>/reviews/`.
+
+The review is on by default (`review.codex: optional`). On a machine where the `codex` CLI is installed and logged in, doc-check calls it without asking, and each call uses that account's ChatGPT quota. On a machine without it, the check warns, skips the review, and its last line says NOT REVIEWED. To turn the review off for one repo, set `"review": { "codex": "off" }` in that repo's `astra-docs.config.json`. Set it to `required` to make the review mandatory. To finish a check without any further Codex call, run it with `--no-codex`: it passes when every changed page was already reviewed in its current form and reports `review-pending` otherwise. A review takes at most three Codex calls (`maxRounds`). The plugin calls the CLI directly and does not depend on any Codex plugin.
+
+## License
+
+There is no LICENSE file on purpose: the plugin is for internal use. `claude plugin validate` lists the missing license among its directory notes; that is expected.
+
+## Tests
+
+```bash
+tests/run.sh
+```
+
+Copies `tests/fixture` (a small Go service with deliberately broken docs) to a temp directory, runs init, check and drift, and asserts that each planted mistake is reported and that the corrected docs in `tests/fixture-fixed` pass. Nothing is installed inside the plugin, and every Codex call in the suite goes to `tests/fake-codex.sh`, so it spends no quota. `tests/codex-live.sh` runs the review against the real CLI; `tests/codex-live-sample/` holds the record of one such run. Screenshots of the built fixture site are in `tests/screens/`.
+
+## Limits
+
+- Drift compares names only: method and path, variable names, table names. Parameters, columns, state enums and error codes are not compared. Extractors exist for Go and SQL migrations; others plug in per repo.
+- Exactly two languages, English and Vietnamese. The dev server shows one language at a time (`npm run dev -- --locale vi`); the build has both.
+- Vietnamese pages live inside the site directory, because Docusaurus reads translations only from its `i18n/` folder.
+- A page without an English file is not published at all, in either language. For a repo whose original language is Vietnamese, the transition mode (`i18n.missing: warn`) therefore helps little until the English files exist.
+- A translated page linking to an untranslated one gets a URL worked out from the file path or its `slug`; a `slug` written as a relative path gives a wrong URL, which doc-check reports as `broken-link`.
+- The translation hash reads single-line frontmatter values; a `description` spread over several lines is only partly covered.
+- `i18n.mjs stamp` records that a translation matches its original. It cannot tell whether the translation was really updated, and translations are not sent to the Codex review.
+- Sidebar folder labels are not translated by the plugin; give folders a `_category_.json`, then run `npm run write-translations -- --locale vi` in the site directory and fill in `i18n/vi/docusaurus-plugin-content-docs/current.json`.
+- With a `baseUrl` other than `/`, search does not work in the local preview (`npm run serve`): Docusaurus' preview server redirects the request for the search index. A real host serves it correctly; preview search with `baseUrl` set to `/`.
+- When Vietnamese is the original, drift checks still read the docs folder (the English pages).
+- `llms.txt` group names are the sidebar labels, so they are folder names unless a folder has a `_category_.json`; the description line is left out when `tagline` is empty.
+- No OpenAPI page generation and no deploy step.
+- The Codex review is told to ignore earlier review records, but the read-only sandbox does not hide them.
+- The review gate guards the process and cannot stop a writer that sets out to cheat: the writer can still edit the review records in `<siteDir>/reviews/` or point the script at another `codex` binary.
+- The harness lives in the plugin, so CI without the plugin needs a checkout of this repository.

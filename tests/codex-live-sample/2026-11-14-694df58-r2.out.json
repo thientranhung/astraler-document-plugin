@@ -1,0 +1,1 @@
+{"findings":[],"pages_reviewed":["docs/explanation/refunds.md"],"summary":"The documented route, refund rules, 72-hour default, and absence of retries match the repository's declarations and refund logic. No evidence-backed discrepancies were found."}

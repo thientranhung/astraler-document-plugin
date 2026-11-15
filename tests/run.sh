@@ -1,0 +1,543 @@
+#!/bin/bash
+# End-to-end test of the harness on tests/fixture.
+#   1. copy the fixture to a temp directory (nothing is installed inside the plugin)
+#   2. doc-init, then doc-check: the build passes and each deliberate mistake is reported
+#   3. doc-drift reports the route, env var and table missing from the docs
+#   4. overlay tests/fixture-fixed: doc-check is clean; llms.txt and llms-full.txt per language
+#   5. variants: no repoUrl (outside link becomes plain text), allowed prefix for excluded links
+#   6. review gate (Codex cross-check) against a fake codex binary: modes, rounds, gate rules
+#   8. bilingual checks: hash scope, Vietnamese as the original, legacy config name, base URL /docs/
+#   7. more gate rules: a rejection that stands, the default limit of three rounds, a blocker first raised in the last round
+# Usage: tests/run.sh [workdir]   (default /tmp/astraler-document-test; reuses node_modules there)
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PLUGIN="$ROOT/plugins/astraler-document"
+WORK="${1:-/tmp/astraler-document-test}"
+REPO="$WORK/repo"
+fail=0
+ok()   { echo "  PASS  $1"; }
+bad()  { echo "  FAIL  $1"; fail=1; }
+has()  { if grep -qF -- "$2" "$WORK/$1"; then ok "$3"; else bad "$3 (expected: $2)"; fi; }
+hasnt(){ if grep -qF -- "$2" "$WORK/$1"; then bad "$3 (unexpected: $2)"; else ok "$3"; fi; }
+setcfg() { node -e '
+  const fs = require("fs"); const [file, key, value] = process.argv.slice(1);
+  const c = JSON.parse(fs.readFileSync(file, "utf8")); c[key] = JSON.parse(value);
+  fs.writeFileSync(file, JSON.stringify(c, null, 2) + "\n");' "$REPO/astra-docs.config.json" "$1" "$2"; }
+
+mkdir -p "$WORK"
+# Every codex call in this script goes to a stand-in, so the suite never spends model quota.
+export ASTRALER_DOC_CODEX="$ROOT/tests/fake-codex.sh"
+export FAKE_CODEX_CALLS="$WORK/codex-calls"; rm -f "$FAKE_CODEX_CALLS"
+calls() { cat "$FAKE_CODEX_CALLS" 2>/dev/null || echo 0; }
+VI="astra-docs/i18n/vi/docusaurus-plugin-content-docs/current"
+# Stand-in for translating: copy the English page over the Vietnamese one and stamp it.
+syncvi() { for p in "$@"; do cp "$REPO/docs/$p" "$REPO/$VI/$p"; done; node "$PLUGIN/scripts/i18n.mjs" stamp "$@" --repo "$REPO" > /dev/null; }
+if [ -d "$REPO/astra-docs/node_modules" ]; then mv "$REPO/astra-docs/node_modules" "$WORK/.node_modules"; fi
+rm -rf "$REPO"; cp -R "$ROOT/tests/fixture" "$REPO"
+INSTALL=""
+if [ -d "$WORK/.node_modules" ]; then mkdir -p "$REPO/astra-docs"; mv "$WORK/.node_modules" "$REPO/astra-docs/node_modules"; INSTALL="--no-install"; fi
+
+echo "0. plugin manifest"
+# The astraler-knowledge plugin declares the knowledge MCP server; declaring it here too would give users two servers.
+node -e 'const p=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));process.exit(p.mcpServers?1:0)' "$PLUGIN/.claude-plugin/plugin.json" && [ ! -e "$PLUGIN/.mcp.json" ] \
+  && ok "the plugin declares no MCP server of its own" || bad "the plugin declares no MCP server of its own"
+grep -q 'astraler-knowledge@astraler-plugins' "$ROOT/README.md" && ok "README says to install astraler-knowledge for the company standard" || bad "README says to install astraler-knowledge"
+[ ! -e "$PLUGIN/tests" ] && [ ! -e "$PLUGIN/.claude" ] && ok "the installed folder carries no tests and no dev-session files" || bad "the installed folder carries no tests and no dev-session files"
+grep -q '"source": "./plugins/astraler-document"' "$ROOT/.claude-plugin/marketplace.json" && ok "the repo marketplace points at the plugin folder" || bad "the repo marketplace points at the plugin folder"
+v=$(node -p 'require(process.argv[1]).version' "$PLUGIN/.claude-plugin/plugin.json"); mv_=$(node -p 'require(process.argv[1]).plugins[0].version' "$ROOT/.claude-plugin/marketplace.json")
+[ "$v" = "$mv_" ] && grep -q "^## $v " "$ROOT/CHANGELOG.md" && ok "plugin.json, marketplace.json and CHANGELOG agree on version $v" || bad "versions agree (plugin $v, marketplace $mv_, or no CHANGELOG entry)"
+
+# Shipped content is shared by every user: no home paths, no names of the projects it was learned from.
+# Project names to keep out are listed one per line in tests/private-names.txt (git-ignored, local only).
+SHARED=("$PLUGIN" "$ROOT/README.md" "$ROOT/CHANGELOG.md" "$ROOT/.claude-plugin" "$ROOT/.claude" "$ROOT/tests/run.sh" "$ROOT"/tests/fixture*)
+leak=$(grep -rnE --exclude=local.md --exclude-dir=node_modules '/Use[r]s/|/hom[e]/[a-z]' "${SHARED[@]}" 2>/dev/null)
+if [ ! -f "$ROOT/tests/private-names.txt" ]; then echo "  skipped  project-name check: tests/private-names.txt is missing (local only)"; fi
+if [ -f "$ROOT/tests/private-names.txt" ]; then
+  leak="$leak$(grep -rniF --exclude=local.md --exclude-dir=node_modules -f "$ROOT/tests/private-names.txt" "${SHARED[@]}" 2>/dev/null)"
+fi
+[ -z "$leak" ] && ok "shipped files name no person's path and no source project" || { bad "shipped files name no person's path and no source project"; echo "$leak" | cut -c1-200; }
+
+echo "1. doc-init"
+node "$PLUGIN/scripts/init.mjs" --repo "$REPO" --title "Orders" --exclude "internal/**" \
+  --repo-url https://github.com/example/orders/blob/main --portless-name astraler-document-fixture $INSTALL > "$WORK/init.log" 2>&1 \
+  && ok "init exits 0" || bad "init exits 0"
+has init.log "created astra-docs.config.json" "config file written"
+grep -q '"missing": "error"' "$REPO/astra-docs.config.json" && ok "init: a repo that has both languages starts with i18n.missing error" || bad "init: i18n.missing error"
+rm -rf "$WORK/adopt"; mkdir -p "$WORK/adopt"; cp -R "$ROOT/tests/fixture/docs" "$WORK/adopt/docs"
+node "$PLUGIN/scripts/init.mjs" --repo "$WORK/adopt" --no-install > "$WORK/init-adopt.log" 2>&1
+grep -q '"missing": "warn"' "$WORK/adopt/astra-docs.config.json" && ok "init: a repo with pages in one language only starts with i18n.missing warn" || bad "init: i18n.missing warn"
+has init-adopt.log 'only warn for now' "init says so"
+grep -q '"citations": "file-line"' "$WORK/adopt/astra-docs.config.json" && ok "init: no repo rule on citations, so file-line stays" || bad "init: citations file-line by default"
+rm -rf "$WORK/adopt-rule"; mkdir -p "$WORK/adopt-rule"; cp -R "$ROOT/tests/fixture/docs" "$WORK/adopt-rule/docs"
+printf '# Rules\n\n- Keep commits small.\n- Documentation cites code by package and behaviour, never by file path or line number.\n' > "$WORK/adopt-rule/AGENTS.md"
+node "$PLUGIN/scripts/init.mjs" --repo "$WORK/adopt-rule" --no-install > "$WORK/init-adopt-rule.log" 2>&1
+grep -q '"citations": "module"' "$WORK/adopt-rule/astra-docs.config.json" && ok "init: AGENTS.md forbids file and line citations, so citations is module" || bad "init: citations module from AGENTS.md"
+has init-adopt-rule.log 'citations set to "module": AGENTS.md says "Documentation cites code by package and behaviour, never by file path or line number."' "init prints the reason and quotes the rule"
+has init-adopt.log 'judged against "HEAD" (i18n.base)' "init outside git: i18n.base is HEAD"
+rm -rf "$WORK/adopt-git"; mkdir -p "$WORK/adopt-git"; cp -R "$ROOT/tests/fixture/docs" "$WORK/adopt-git/docs"
+git -C "$WORK/adopt-git" init -q -b main; git -C "$WORK/adopt-git" add -A; git -C "$WORK/adopt-git" -c user.name=test -c user.email=test@example.invalid commit -qm base
+node "$PLUGIN/scripts/init.mjs" --repo "$WORK/adopt-git" --no-install > "$WORK/init-adopt-git.log" 2>&1
+grep -q '"base": "main"' "$WORK/adopt-git/astra-docs.config.json" && ok "init in a git repo: i18n.base is the main branch" || bad "init in a git repo: i18n.base is the main branch"
+has init-adopt-git.log 'judged against "main" (i18n.base)' "init prints the base it chose"
+grep -A3 '"review"' "$WORK/adopt-git/astra-docs.config.json" | grep -q '"base": "HEAD"' && ok "init: review.base stays HEAD" || bad "init: review.base stays HEAD"
+node "$PLUGIN/scripts/i18n.mjs" status --repo "$WORK/adopt" > "$WORK/adopt-status.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "warn outside git: missing translations only warn" || bad "warn outside git: exit 0 (got $code)"
+has adopt-status.log 'not a git repository, so new pages cannot be told from old ones' "warn outside git: says changed pages are unknown"
+[ -f "$REPO/astra-docs/portless.json" ] && ok "portless.json written" || bad "portless.json written"
+setcfg drift "$(cat "$ROOT/tests/fixture-drift.json")"
+
+echo "1b. role profiles"
+grep -A2 '"profiles"' "$WORK/adopt/astra-docs.config.json" | grep -q '"backend"' && ok "init: profiles defaults to backend" || bad "init: profiles defaults to backend"
+node "$PLUGIN/scripts/profiles.mjs" validate > "$WORK/profiles.log" 2>&1 && ok "every shipped profile has the required sections" || { bad "every shipped profile has the required sections"; cat "$WORK/profiles.log"; }
+rm -rf "$WORK/bad-profiles"; mkdir -p "$WORK/bad-profiles/thin"; printf '# Thin\n\n## For {#for}\nSomeone.\n' > "$WORK/bad-profiles/thin/profile.md"
+node "$PLUGIN/scripts/profiles.mjs" validate --dir "$WORK/bad-profiles" > "$WORK/profiles-bad.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "a profile missing sections fails validation" || bad "a profile missing sections fails validation (exit $code)"
+has profiles-bad.log 'thin/profile.md: missing section {#page-set}' "validation names the missing section"
+has profiles-bad.log 'thin: missing page-templates.md' "validation names the missing page shapes"
+node "$PLUGIN/scripts/profiles.mjs" resolve --repo "$WORK/adopt" > "$WORK/profiles-resolve.log" 2>&1
+has profiles-resolve.log "backend  $PLUGIN/profiles/backend" "resolve prints each active profile and its folder"
+rm -rf "$WORK/adopt-nope"; mkdir -p "$WORK/adopt-nope"; cp -R "$ROOT/tests/fixture/docs" "$WORK/adopt-nope/docs"
+node "$PLUGIN/scripts/init.mjs" --repo "$WORK/adopt-nope" --profiles backend,nope --no-install > "$WORK/init-nope.log" 2>&1; code=$?
+[ $code -ne 0 ] && ok "init rejects an unknown profile" || bad "init rejects an unknown profile"
+has init-nope.log 'unknown profile "nope"; available: backend' "init lists the profiles that exist"
+[ -f "$WORK/adopt-nope/astra-docs.config.json" ] && bad "init writes no config for an unknown profile" || ok "init writes no config for an unknown profile"
+cp "$REPO/astra-docs.config.json" "$WORK/config.saved"; setcfg profiles '["backend","nope"]'
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-nope.log" 2>&1
+has check-nope.log '[config-profile] astra-docs.config.json  unknown profile "nope"; available: backend' "doc-check reports an unknown profile"
+cp "$WORK/config.saved" "$REPO/astra-docs.config.json"
+# Every ${CLAUDE_PLUGIN_ROOT}/path a skill or agent names must exist.
+missing=$(grep -rhoE '\$\{CLAUDE_PLUGIN_ROOT\}/[A-Za-z0-9_./-]+' "$PLUGIN/skills" "$PLUGIN/agents" "$PLUGIN/profiles" 2>/dev/null | sort -u | sed 's|^\${CLAUDE_PLUGIN_ROOT}/||; s|[.]$||' | while read -r p; do [ -e "$PLUGIN/$p" ] || echo "$p"; done)
+[ -z "$missing" ] && ok "every plugin path named in skills and agents exists" || bad "plugin paths that do not exist: $missing"
+
+echo "2. doc-check on the broken fixture"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" > "$WORK/check-broken.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "exit code 1" || bad "exit code 1 (got $code)"
+[ -f "$REPO/astra-docs/build/index.html" ] && ok "build still produced a site" || bad "build still produced a site"
+has check-broken.log '[frontmatter] docs/guides/deploy.md:1  frontmatter is missing "owner"' "missing owner"
+tail -1 "$WORK/check-broken.log" | grep -q 'problem(s): .*translation-stale x1.*bare-tag x1\|problem(s): .*bare-tag x1.*translation-stale x1' && ok "the last line names the failing rules with counts" || bad "the last line names the failing rules ($(tail -1 "$WORK/check-broken.log" | cut -c1-200))"
+has check-broken.log '[bare-tag] docs/guides/deploy.md:12' "bare <service>"
+has check-broken.log '[link-excluded] docs/guides/deploy.md:17' "link to excluded page"
+has check-broken.log '[duplicate-heading] docs/guides/deploy.md:10' "duplicate heading"
+has check-broken.log '[build-warning]' "Docusaurus warning counted"
+has check-broken.log 'link to /guides/internal/notes.md/ has no page' "dead link in built HTML"
+has check-broken.log 'has no anchor "#roll-back-missing"' "dead anchor in built HTML"
+hasnt check-broken.log 'run-locally' "braces and row-id anchors raise nothing"
+hasnt check-broken.log 'deploy/x.yaml' "link outside docs raises nothing"
+has repo/astra-docs/build/guides/deploy/index.html 'href=https://github.com/example/orders/blob/main/deploy/x.yaml' "outside link rewritten to repo URL"
+has repo/astra-docs/build/reference/errors/index.html '<tr id=ERR-12>' "row id on code table"
+has repo/astra-docs/build/md/guides/deploy.md '](https://github.com/example/orders/blob/main/deploy/x.yaml)' "md export has absolute links"
+has check-broken.log "[translation-missing] $VI/reference/changelog.md" "bilingual: page without a translation"
+has check-broken.log "[translation-headings] $VI/reference/config.md" "bilingual: heading structure differs"
+has check-broken.log "[translation-stale] $VI/reference/data.md" "bilingual: translation older than its original"
+has check-broken.log "[translation-link] $VI/guides/deploy.md:20" "bilingual: Vietnamese page links to the English site"
+has check-broken.log 'gets the id "đơn-hàng", the original is "orders"' "bilingual: unpinned translated heading gets an id from its own words (nothing links to it)"
+has check-broken.log 'codes in the original are missing here: ERR-4' "bilingual: code dropped in translation"
+hasnt check-broken.log "$VI/getting-started/run-locally.md" "bilingual: a correct translation raises nothing"
+[ -f "$REPO/astra-docs/build/vi/reference/api/index.html" ] && ok "Vietnamese site built under /vi/" || bad "Vietnamese site built under /vi/"
+has repo/astra-docs/build/vi/guides/deploy/index.html 'href=https://github.com/example/orders/blob/main/deploy/x.yaml' "translated page: link leaving docs still becomes the repo link"
+has repo/astra-docs/build/vi/reference/data/index.html 'alt="Sơ lược các bảng"' "translated page: a relative image shared with the original builds"
+has repo/astra-docs/build/md/guides/deploy.md 'A how-to: roll out' "md export at /md/ is English"
+has repo/astra-docs/build/vi/md/guides/deploy.md 'Cách làm: đưa một phiên bản mới' "md export at /vi/md/ is Vietnamese"
+has repo/astra-docs/build/vi/md/guides/deploy.md '](https://github.com/example/orders/blob/main/deploy/x.yaml)' "Vietnamese md export has the repo link"
+[ -f "$REPO/astra-docs/build/internal/notes/index.html" ] && bad "excluded page not built" || ok "excluded page not built"
+[ -s "$REPO/astra-docs/build/search-index.json" ] && ok "search index built" || bad "search index built"
+
+echo "3. doc-drift on the broken fixture"
+node "$PLUGIN/scripts/drift.mjs" --repo "$REPO" > "$WORK/drift-broken.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "exit code 1" || bad "exit code 1 (got $code)"
+has drift-broken.log '[routes-undocumented] cmd/server/main.go:24  DELETE /v1/orders/{id}' "route in code, missing in docs"
+has drift-broken.log '[routes-stale] docs/reference/api.md:19  GET /v1/orders/{id}/invoice' "route in docs, missing in code"
+has drift-broken.log '[env-undocumented] cmd/server/main.go:30  ORDERS_LISTEN_ADDR' "env var missing in docs"
+has drift-broken.log '[tables-undocumented] migrations/0001_init.sql:17  refunds' "table missing in docs"
+has drift-broken.log '[routes-undocumented] internal/admin/routes.go:15  POST /admin/reports/:id/rerun' "gin nested Group route, missing in docs"
+hasnt drift-broken.log 'admin/stats' "gin Group route matched"
+hasnt drift-broken.log 'internal/metrics' "net/http method pattern matched"
+hasnt drift-broken.log 'internal/debug' "net/http pattern without method matches any documented method"
+hasnt drift-broken.log 'healthz' "ignore file honoured"
+
+echo "4. doc-check after the fixes"
+cp -R "$ROOT/tests/fixture-fixed/." "$REPO/"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" > "$WORK/check-fixed.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "exit code 0" || bad "exit code 0 (got $code)"
+has check-fixed.log 'doc-check: clean' "reports clean"
+B="repo/astra-docs/build"
+has $B/llms.txt '- [API reference](http://localhost/md/reference/api.md): Every route the service exposes' "llms.txt: English index with absolute .md URLs and descriptions"
+has $B/llms.txt '## reference' "llms.txt: pages grouped by sidebar category"
+has $B/vi/llms.txt '- [Tra cứu API](http://localhost/vi/md/reference/api.md)' "llms.txt: Vietnamese index at /vi/llms.txt"
+has $B/llms-full.txt 'Source: http://localhost/reference/api/' "llms-full.txt: each page starts with its source URL"
+has $B/vi/llms-full.txt 'Source: http://localhost/vi/reference/errors/' "llms-full.txt: Vietnamese file at /vi/llms-full.txt"
+has $B/llms-full.txt '](http://localhost/reference/config/#variables)' "llms-full.txt: internal links are absolute"
+hasnt $B/llms-full.txt 'Internal notes' "llms-full.txt: excluded pages are left out"
+has $B/index.html 'href=/llms.txt' "footer links to llms.txt"
+has $B/vi/index.html 'href=/vi/llms-full.txt' "Vietnamese footer links to /vi/llms-full.txt"
+has $B/vi/index.html 'toàn bộ tài liệu' "footer label follows the language"
+sed -i '' '/reference\/config.md/d' "$REPO/astra-docs/build/vi/llms.txt"
+echo "- [Ghost](http://localhost/md/ghost.md)" >> "$REPO/astra-docs/build/llms.txt"
+rm "$REPO/astra-docs/build/vi/llms-full.txt"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-llms.log" 2>&1
+has check-llms.log 'llms.txt  lists http://localhost/md/ghost.md, which is not a file in the build' "harness: llms.txt URL without a built file"
+has check-llms.log 'build/vi/llms.txt  lists 7 page(s), the site publishes 8' "harness: llms.txt page count"
+has check-llms.log 'build/vi/llms-full.txt  was not built' "harness: missing llms-full.txt"
+
+echo "5. variants"
+setcfg repoUrl '""'
+setcfg allowExcludedLinkPrefixes '["internal/"]'
+cp "$ROOT/tests/fixture/docs/guides/deploy.md" "$REPO/docs/guides/deploy.md"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-drift > "$WORK/check-variant.log" 2>&1
+hasnt check-variant.log '[link-excluded]' "allowed prefix: excluded link accepted"
+hasnt check-variant.log 'notes.md' "allowed prefix: no dead link in HTML"
+hasnt repo/astra-docs/build/guides/deploy/index.html 'x.yaml target' "no repoUrl: outside link is plain text"
+has repo/astra-docs/build/guides/deploy/index.html 'The manifest is deploy/x.yaml.' "no repoUrl: link text kept"
+echo "routes GET /nothing" >> "$REPO/docs-drift.ignore"
+node "$PLUGIN/scripts/drift.mjs" --repo "$REPO" > "$WORK/drift-ignore.log" 2>&1
+has drift-ignore.log '[ignore-without-reason]' "ignore line without a reason is an error"
+
+echo "6. review gate, with a fake codex"
+[ "$(calls)" = "0" ] && ok "no codex call so far (not a git repo: review skipped)" || bad "no codex call so far (got $(calls))"
+has check-fixed.log 'NOT REVIEWED' "a skipped review shows in the final line"
+cp -R "$ROOT/tests/fixture-fixed/." "$REPO/"
+setcfg repoUrl '"https://github.com/example/orders/blob/main"'
+setcfg allowExcludedLinkPrefixes '[]'
+sed -i '' '$d' "$REPO/docs-drift.ignore"
+G() { git -C "$REPO" -c user.name=test -c user.email=test@example.invalid "$@"; }
+G init -q; G add -A; G commit -qm baseline
+cp -R "$ROOT/tests/fixture-review/." "$REPO/"
+RV() { node "$PLUGIN/scripts/review.mjs" "$@" --repo "$REPO"; }
+expect() { local want=$1 name=$2; shift 2; "$@" > "$WORK/review.log" 2>&1; local got=$?; [ $got -eq $want ] && ok "$name" || { bad "$name (exit $got, wanted $want)"; cat "$WORK/review.log"; }; }
+cat > "$WORK/codex-out.json" <<'JSON'
+{"summary":"fake","pages_reviewed":["docs/explanation/refunds.md","docs/explanation/order-lifecycle.md"],"findings":[
+ {"page":"docs/explanation/refunds.md","quote":"The support tool sends PUT /v1/orders/{id}/refund","kind":"contradicts-code","severity":"blocker","problem":"The router registers POST.","evidence":"cmd/server/main.go:26"},
+ {"page":"docs/explanation/refunds.md","quote":"gives every request 30 seconds","kind":"invented-number","severity":"blocker","problem":"The server timeout is 10 seconds.","evidence":"internal/server/server.go:15"},
+ {"page":"docs/explanation/refunds.md","quote":"retried 3 times, 5 seconds apart","kind":"not-in-code","severity":"major","problem":"There is no retry.","evidence":"internal/orders/refund.go:49"},
+ {"page":"docs/explanation/refunds.md","quote":"this sentence is not on the page at all","kind":"not-in-code","severity":"blocker","problem":"Made up.","evidence":"nowhere"},
+ {"page":"docs/reference/api.md","quote":"Every route the service exposes","kind":"mixed-diataxis","severity":"blocker","problem":"Not in this review.","evidence":"x"},
+ {"page":"docs/explanation/order-lifecycle.md","quote":"Only a pending order can be cancelled","kind":"not-in-code","severity":"blocker","problem":"No evidence given.","evidence":""}]}
+JSON
+export FAKE_CODEX_OUT="$WORK/codex-out.json"
+
+setcfg review '{"codex":"off"}'
+expect 0 "off: exit 0" RV auto; has review.log 'doc-review: off' "off: says off"
+setcfg review '{"codex":"optional"}'
+ASTRALER_DOC_CODEX=/nonexistent/codex expect 0 "optional, codex missing: exit 0" RV auto; has review.log 'skipped' "optional, codex missing: says skipped"
+setcfg review '{"codex":"required"}'
+ASTRALER_DOC_CODEX=/nonexistent/codex expect 2 "required, codex missing: exit 2" RV auto; has review.log 'npm install -g @openai/codex' "required, codex missing: says how to install"
+FAKE_CODEX_LOGIN=1 expect 2 "required, not logged in: exit 2" RV auto; has review.log 'codex login' "required, not logged in: says how to log in"
+[ "$(calls)" = "0" ] && ok "still no codex call" || bad "still no codex call (got $(calls))"
+
+expect 1 "round 1 with blockers: exit 1" RV auto
+[ "$(calls)" = "1" ] && ok "one codex call" || bad "one codex call (got $(calls))"
+REPORT="$(ls "$REPO"/astra-docs/reviews/*.md)"; STATE="${REPORT%.md}.json"
+id() { node -e 'const s=JSON.parse(require("fs").readFileSync(process.argv[1]));console.log(s.findings.filter(f=>f.quote.includes(process.argv[2])).pop().id)' "$STATE" "$1"; }
+count() { node -e 'const s=JSON.parse(require("fs").readFileSync(process.argv[1]));console.log(s[process.argv[2]].length)' "$STATE" "$1"; }
+[ "$(count findings)" = "3" ] && ok "three findings accepted" || bad "three findings accepted (got $(count findings))"
+[ "$(count dropped)" = "3" ] && ok "three findings dropped: quote not on page, page not in review, no evidence" || bad "three dropped (got $(count dropped))"
+grep -qF 'quoted passage is not on the page' "$REPORT" && ok "dropped findings are in the report" || bad "dropped findings are in the report"
+expect 1 "second run without answers: exit 1" RV auto
+[ "$(calls)" = "1" ] && ok "second run made no codex call" || bad "second run made no codex call (got $(calls))"
+PUT=$(id PUT); SEC=$(id "30 seconds"); RETRY=$(id retried)
+expect 2 "fixed while the passage is still on the page is refused" RV respond "$PUT" fixed --reason "changed to POST"; has review.log 'still on' "refusal names the passage"
+sed -i '' 's#PUT /v1/orders/{id}/refund#POST /v1/orders/{id}/refund#' "$REPO/docs/explanation/refunds.md"
+expect 0 "respond fixed is recorded once the page is corrected" RV respond "$PUT" fixed --reason "changed to POST"
+expect 2 "reject without evidence is refused" RV respond "$SEC" rejected --reason "it is 30"
+expect 2 "escalate before a second opinion is refused" RV respond "$SEC" escalated --reason "disagree"
+expect 0 "reject with evidence is recorded" RV respond "$SEC" rejected --reason "30 is right" --evidence "deploy/x.yaml"
+has review.log 'next: "review.mjs auto" sends 1 page(s) to Codex again (round 2 of 3, one Codex call)' "respond says the next step costs a Codex call"
+expect 1 "gate without a call: answers wait for round 2" RV gate; has review.log 'review-pending' "gate asks for the next round"
+
+cat > "$WORK/codex-out.json.3" <<'JSON'
+{"summary":"clean","pages_reviewed":["docs/index.md"],"findings":[]}
+JSON
+cat > "$WORK/codex-out.json.2" <<'JSON'
+{"summary":"fake round 2","pages_reviewed":["docs/explanation/refunds.md"],"findings":[
+ {"page":"docs/explanation/refunds.md","quote":"gives every request 30 seconds","kind":"invented-number","severity":"blocker","problem":"Still 10 seconds in code.","evidence":"internal/server/server.go:15"}]}
+JSON
+expect 1 "round 2 raises the rejected blocker again: exit 1" RV auto
+[ "$(calls)" = "2" ] && ok "round 2 was one codex call" || bad "round 2 was one codex call (got $(calls))"
+has review.log 'needs a response' "the repeated finding is open"
+SEC2=$(id "30 seconds")
+expect 0 "second rejection is recorded" RV respond "$SEC2" rejected --reason "still 30" --evidence "deploy/x.yaml"
+expect 1 "a blocker rejected twice does not pass" RV auto; has review.log "repeats $SEC" "says it repeats the first finding"
+[ "$(calls)" = "2" ] && ok "a repeated blocker blocks without another call" || bad "a repeated blocker blocks without another call (got $(calls))"
+expect 0 "escalation is recorded" RV respond "$SEC2" escalated --reason "writer and reviewer disagree on the timeout"
+expect 1 "escalated but not on the open-points page: exit 1" RV auto; has review.log 'open-points page' "asks for the open-points entry"
+printf '\n## Open points {#open-points}\n\n| # | Point | Proposal | Where |\n|---|---|---|---|\n| 1 | %s: request timeout, 30 or 10 seconds | Use the value in the code | [Refunds](explanation/refunds.md#request) |\n' "$SEC2" >> "$REPO/docs/index.md"
+expect 0 "escalated and listed: gate passes" RV auto; has review.log 'escalated to a human decision' "pass names the escalation"
+has review.log 'no response yet' "unanswered major finding is noted, not blocking"
+
+[ "$(calls)" = "3" ] && ok "the same run reviewed index.md, changed since round 1: one more call" || bad "one call for the newly changed page (got $(calls))"
+syncvi index.md explanation/refunds.md
+expect 0 "a change to translations only: review passes" RV auto
+[ "$(calls)" = "3" ] && ok "a change to translations only makes no codex call" || bad "translation-only change made a call (got $(calls))"
+before=$(calls)
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" > "$WORK/check-review.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "doc-check with review: exit 0" || { bad "doc-check with review: exit 0 (got $code)"; tail -20 "$WORK/check-review.log"; }
+has check-review.log 'doc-check: clean (review: passed' "final line reports the review"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-codex > "$WORK/check-nocodex.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "--no-codex: clean when every changed page was already reviewed" || bad "--no-codex clean (got $code)"
+echo "A new sentence." >> "$REPO/docs/explanation/order-lifecycle.md"; syncvi explanation/order-lifecycle.md
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-codex > "$WORK/check-nocodex2.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "--no-codex: a page changed since its review fails the check" || bad "--no-codex pending (got $code)"
+has check-nocodex2.log '[review-pending]' "--no-codex: reported as review-pending"
+has check-nocodex2.log 'explanation/order-lifecycle.md' "--no-codex: names the page"
+[ "$(calls)" = "$before" ] && ok "--no-codex made no codex call" || bad "--no-codex made a call (got $(calls))"
+G checkout -q -- docs/explanation/order-lifecycle.md 2>/dev/null || sed -i '' '$d' "$REPO/docs/explanation/order-lifecycle.md"; syncvi explanation/order-lifecycle.md
+has check-review.log 'already reviewed' "says the pages were already reviewed"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build > /dev/null 2>&1
+[ "$(calls)" = "$before" ] && ok "two doc-check runs with nothing changed: no codex call" || bad "no call when nothing changed (got $(calls))"
+
+expect 0 "a major finding can still be answered after the review closed" RV respond "$RETRY" rejected --reason "kept for now" --evidence "internal/orders/refund.go"
+expect 2 "a blocker in a closed review cannot be re-answered" RV respond "$PUT" rejected --reason "x" --evidence "y"
+
+echo "more" >> "$REPO/docs/explanation/order-lifecycle.md"
+echo "this is not json" > "$WORK/codex-out.json.4"
+expect 2 "unparseable codex output: exit 2" RV auto
+echo '{"summary":"ok","pages_reviewed":[],"findings":[]}' > "$WORK/codex-out.json.5"
+expect 0 "a failed call is not counted as a review: the next run calls again and passes" RV auto
+[ "$(calls)" = "$((before + 2))" ] && ok "retry made a fresh call" || bad "retry made a fresh call (got $(calls))"
+sed -i '' 's/gives every request 30 seconds/gives every request 99 seconds/' "$REPO/docs/explanation/refunds.md"
+setcfg review '{"codex":"optional"}'
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-noreview.log" 2>&1
+has check-noreview.log 'review: not run (--no-review)' "--no-review skips the call and says so"
+[ "$(calls)" = "$((before + 2))" ] && ok "--no-review made no call" || bad "--no-review made no call (got $(calls))"
+
+echo "7. review gate: rejection that stands, late blocker, required with --no-review"
+setcfg review '{"codex":"required"}'
+n=$(calls)
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build > "$WORK/check-stale.log" 2>&1
+has check-stale.log '[translation-stale]' "an edited original makes its translation stale"
+has check-stale.log 'review: not run, the checks above have to pass first' "a bilingual failure stops the review"
+[ "$(calls)" = "$n" ] && ok "no codex call while the bilingual check fails" || bad "no codex call while the bilingual check fails (got $(calls))"
+syncvi explanation/refunds.md explanation/order-lifecycle.md
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-required-noreview.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "required with --no-review: exit 1" || bad "required with --no-review: exit 1 (got $code)"
+has check-required-noreview.log '[review-required]' "required with --no-review: reported"
+n=$(calls)
+cat > "$WORK/codex-out.json.$((n + 1))" <<'JSON'
+{"summary":"r1","pages_reviewed":[],"findings":[
+ {"page":"docs/explanation/refunds.md","quote":"The amount cannot be more","kind":"contradicts-code","severity":"blocker","problem":"Claims the code allows more.","evidence":"internal/orders/refund.go:55"}]}
+JSON
+cat > "$WORK/codex-out.json.$((n + 2))" <<'JSON'
+{"summary":"r2","pages_reviewed":[],"findings":[
+ {"page":"docs/explanation/refunds.md","quote":"A refund is accepted only for a paid order","kind":"not-in-code","severity":"blocker","problem":"New in round 2.","evidence":"internal/orders/refund.go:49"}]}
+JSON
+expect 1 "new review: blocker in round 1" RV auto
+STATE="$(ls -t "$REPO"/astra-docs/reviews/*.json | head -1)"
+A=$(id "cannot be more")
+expect 0 "rejected with evidence" RV respond "$A" rejected --reason "the code refuses a larger amount" --evidence "internal/orders/refund.go:55"
+expect 1 "round 2: the rejection stands, but a new blocker appears" RV auto
+has review.log 'needs a response' "the new blocker is open"
+hasnt review.log "$A" "the rejected blocker was not raised again, so it no longer blocks"
+B=$(id "accepted only for a paid order")
+expect 0 "second blocker rejected" RV respond "$B" rejected --reason "it is in the code" --evidence "internal/orders/refund.go:49"
+cat > "$WORK/codex-out.json.$((n + 3))" <<'JSON'
+{"summary":"r3","pages_reviewed":[],"findings":[
+ {"page":"docs/explanation/refunds.md","quote":"It is refused once the refund window has passed","kind":"not-in-code","severity":"blocker","problem":"New in round 3.","evidence":"internal/orders/refund.go:52"}]}
+JSON
+expect 1 "round 3 (the default limit): a new blocker appears" RV auto
+[ "$(calls)" = "$((n + 3))" ] && ok "three rounds, three calls" || bad "three rounds, three calls (got $(calls), wanted $((n + 3)))"
+C=$(id "refused once the refund window")
+expect 0 "last-round blocker rejected" RV respond "$C" rejected --reason "it is in the code" --evidence "internal/orders/refund.go:52"
+expect 1 "a blocker first raised in the last round cannot be closed by rejection" RV auto; has review.log 'rejected in the last round' "says why"
+[ "$(calls)" = "$((n + 3))" ] && ok "round limit holds: no fourth call" || bad "round limit holds (got $(calls), wanted $((n + 3)))"
+sed -i '' 's/It is refused once the refund window has passed/A refund after the window has passed is refused/' "$REPO/docs/explanation/refunds.md"
+expect 0 "last-round blocker fixed" RV respond "$C" fixed --reason "reworded"
+has review.log 'run "review.mjs gate" to close the review (no Codex call)' "respond points to gate when nothing blocks and no call is needed"
+has review.log 'i18n.mjs stamp' "respond fixed reminds to update and stamp the translation"
+expect 0 "gate passes on the fix alone" RV auto
+has review.log 'doc-review: passed' "reports passed"
+[ "$(calls)" = "$((n + 3))" ] && ok "closing made no extra call" || bad "closing made no extra call (got $(calls))"
+node -e 'const c=require("fs").readFileSync(process.argv[1],"utf8");process.exit(JSON.parse(c).maxRounds===3?0:1)' "$STATE" && ok "the record carries maxRounds 3 from the defaults" || bad "the record carries maxRounds 3"
+
+echo "8. bilingual: hash scope, vi as the original, legacy config name, base URL"
+I18N() { node "$PLUGIN/scripts/i18n.mjs" "$@" --repo "$REPO"; }
+syncvi explanation/refunds.md
+expect 0 "bilingual check is clean" I18N status
+sed -i '' -e 's/^updated: .*/updated: 2027-01-01/' -e 's/^status: .*/status: approved/' -e 's/^owner: .*/owner: someone else/' "$REPO/docs/reference/config.md"
+expect 0 "changing updated, status or owner of the original does not make the translation stale" I18N status
+sed -i '' 's/^title: Configuration$/title: Configuration and secrets/' "$REPO/docs/reference/config.md"
+expect 1 "changing the original's title does" I18N status; has review.log "[translation-stale] $VI/reference/config.md" "title change: names the stale translation"
+sed -i '' 's/^title: Configuration and secrets$/title: Configuration/' "$REPO/docs/reference/config.md"
+expect 0 "title restored: clean" I18N status
+echo "One more sentence." >> "$REPO/docs/reference/config.md"
+expect 1 "changing the original's body does" I18N status; has review.log "[translation-stale] $VI/reference/config.md" "names the stale translation"
+expect 0 "stamp records the new hash" I18N stamp reference/config.md
+expect 0 "clean again after stamping" I18N status
+printf '\nThe retry count is 3 (to confirm).\n' >> "$REPO/docs/reference/config.md"
+printf '\nSố lần thử lại là 3 (to confirm).\n' >> "$REPO/$VI/reference/config.md"; I18N stamp reference/config.md > /dev/null
+expect 1 "open-point marker: the Vietnamese page must use (cần chốt), not the English words" I18N status
+has review.log "[translation-markers] $VI/reference/config.md" "reported as translation-markers"
+has review.log '1 "(to confirm)" and the Vietnamese page has 0 "(cần chốt)"' "the message gives both counts"
+sed -i '' 's/Số lần thử lại là 3 (to confirm)\./Số lần thử lại là 3 (cần chốt)./' "$REPO/$VI/reference/config.md"
+expect 0 "open-point marker: one (to confirm) and one (cần chốt) match" I18N status
+mv "$REPO/$VI/reference/data.md" "$WORK/data.vi.md"
+expect 1 "a removed translation is reported" I18N status; has review.log '[translation-missing]' "as translation-missing"
+mv "$WORK/data.vi.md" "$REPO/$VI/reference/data.md"
+
+# Transition mode: a repo still being translated. errors.md is linked from two Vietnamese pages.
+setcfg i18n '{"source":"en","missing":"warn"}'
+setcfg review '{"codex":"required"}'
+mv "$REPO/$VI/reference/errors.md" "$WORK/errors.vi.md"
+G add -A; G commit -qm "before transition test"
+echo "One more line." >> "$REPO/docs/reference/changelog.md"; syncvi reference/changelog.md
+n=$(calls); echo '{"summary":"ok","pages_reviewed":[],"findings":[]}' > "$WORK/codex-out.json.$((n + 1))"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" > "$WORK/check-warn.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "i18n.missing warn: a missing translation does not fail doc-check" || { bad "i18n.missing warn: exit 0 (got $code)"; grep -n "^\s*\[" "$WORK/check-warn.log" | head; }
+has check-warn.log "warning: [translation-missing] $VI/reference/errors.md" "warn: the missing page is listed"
+has check-warn.log '; translations: 9/10 pages)' "warn: the last line gives translated/total"
+[ "$(calls)" = "$((n + 1))" ] && ok "warn: the Codex review still runs" || bad "warn: the Codex review still runs (calls $(calls), wanted $((n + 1)))"
+has repo/astra-docs/build/vi/getting-started/run-locally/index.html 'href=/vi/reference/errors/#ERR-2' "warn: a translated page's link to an untranslated page goes to that page under /vi/"
+printf -- '---\ntitle: New page\nstatus: draft\nupdated: 2026-11-14\nowner: platform team\n---\n\nWritten today.\n' > "$REPO/docs/reference/new-page.md"
+expect 1 "warn: a new page without a translation is an error" I18N status
+has review.log "[translation-missing] $VI/reference/new-page.md" "warn: the new page is reported as a problem"
+has review.log 'It is new or changed' "warn: the message says why it cannot wait"
+has review.log "warning: [translation-missing] $VI/reference/errors.md" "warn: the untouched older page is still only a warning"
+rm "$REPO/docs/reference/new-page.md"
+echo "A sentence added today." >> "$REPO/docs/reference/errors.md"
+expect 1 "warn: an older untranslated page that was just edited is an error" I18N status; has review.log "[translation-missing] $VI/reference/errors.md" "warn: reported as a problem once edited"
+G checkout -q -- docs/reference/errors.md
+echo "Another line." >> "$REPO/docs/reference/api.md"
+expect 1 "warn: editing a translated original without updating the translation is stale, as before" I18N status; has review.log "[translation-stale] $VI/reference/api.md" "warn: translation-stale"
+G checkout -q -- docs/reference/api.md
+expect 0 "warn: back to warnings only" I18N status
+# i18n.base: a page stays new after it is committed, when the base is the main branch.
+G branch docs-base
+printf -- '---\ntitle: Committed page\nstatus: draft\nupdated: 2026-11-14\nowner: platform team\n---\n\nCommitted without a translation.\n' > "$REPO/docs/reference/committed-page.md"
+G add -A; G commit -qm "new page, no translation"
+expect 0 "i18n.base HEAD (default): a committed untranslated page is old, so only a warning" I18N status
+setcfg i18n '{"source":"en","missing":"warn","base":"docs-base"}'
+expect 1 "i18n.base on the main branch: the page is still new after the commit" I18N status
+has review.log "[translation-missing] $VI/reference/committed-page.md" "i18n.base: reported as a problem"
+n=$(calls); expect 0 "review.base stays HEAD: nothing changed since the commit" RV auto
+[ "$(calls)" = "$n" ] && ok "review sends nothing for pages changed only against i18n.base" || bad "review made a call (got $(calls), wanted $n)"
+setcfg i18n '{"source":"en","missing":"warn","base":"no-such-branch"}'
+expect 0 "i18n.base that does not exist: the check still runs" I18N status
+has review.log 'i18n.base "no-such-branch" does not exist in this repository; comparing with HEAD instead' "says it fell back to HEAD"
+G rm -q docs/reference/committed-page.md; G commit -qm "remove test page"
+setcfg i18n '{"source":"en","missing":"warn"}'
+sed -i '' 's/^## Biến {#variables}$/## Biến/' "$REPO/$VI/reference/config.md"
+expect 1 "warn: other rules still fail for pages that have a translation" I18N status; has review.log '[translation-anchor]' "warn: translation-anchor is still an error"
+sed -i '' 's/^## Biến$/## Biến {#variables}/' "$REPO/$VI/reference/config.md"
+setcfg i18n '{"source":"en","missing":"error"}'
+expect 1 "i18n.missing error: the same missing page fails" I18N status; has review.log "[translation-missing] $VI/reference/errors.md" "error mode: reported as a problem"
+mv "$WORK/errors.vi.md" "$REPO/$VI/reference/errors.md"
+expect 0 "translation back: clean" I18N status
+setcfg i18n '{"source":"en","missing":"warn"}'
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-warn-full.log" 2>&1
+has check-warn-full.log '; translations: 10/10 pages)' "warn: the count is shown even when nothing is missing, as the cue to switch to error"
+setcfg i18n '{"source":"en","missing":"error"}'
+
+setcfg i18n '{"source":"vi"}'
+expect 1 "vi as the original: English pages are now the translations and carry no hash" I18N status
+has review.log '[translation-stale] docs/reference/api.md' "problems are reported on the English files"
+expect 0 "stamp writes the hash of the Vietnamese original into the English pages" I18N stamp --all
+expect 0 "vi as the original: clean" I18N status
+grep -q '^source_sha256:' "$REPO/docs/reference/api.md" && ok "English page carries source_sha256" || bad "English page carries source_sha256"
+# A mistake seen on a real site: the English translation of a Vietnamese original loses its pin,
+# so its id is made from the English words and #orders no longer exists on the English page.
+sed -i '' 's/^## Orders {#orders}$/## Order routes/' "$REPO/docs/reference/api.md"
+expect 1 "vi as the original: an unpinned English heading is reported" I18N status
+has review.log '[translation-anchor] docs/reference/api.md' "reported on the English file"
+has review.log 'gets the id "order-routes", the original is "orders"' "names the id made from the English words and the id it should have"
+sed -i '' 's/^## Order routes$/## Orders {#orders}/' "$REPO/docs/reference/api.md"
+expect 0 "pinned again: clean" I18N status
+G add -A; G commit -qm "vi original"
+setcfg i18n '{"source":"vi","missing":"warn"}'
+mv "$REPO/docs/reference/errors.md" "$WORK/errors.en.md"
+expect 0 "vi as the original, warn: a missing English page is a warning" I18N status
+has review.log 'not published in either language' "the warning says the page is not published until the English file exists"
+has review.log "Links to it are broken: $VI/getting-started/run-locally.md:" "the warning lists the links that point at the unpublished page"
+has review.log "docs/index.md:" "links in the English pages are listed too"
+mv "$WORK/errors.en.md" "$REPO/docs/reference/errors.md"
+setcfg i18n '{"source":"vi"}'
+echo "Thêm một câu." >> "$REPO/$VI/explanation/order-lifecycle.md"
+n=$(calls); echo '{"summary":"ok","pages_reviewed":[],"findings":[]}' > "$WORK/codex-out.json.$((n + 1))"
+setcfg review '{"codex":"required"}'
+expect 0 "vi as the original: review runs" RV auto
+grep -qF -- "- $VI/explanation/order-lifecycle.md" "$FAKE_CODEX_CALLS.prompt" && ok "Codex is sent the Vietnamese original" || bad "Codex is sent the Vietnamese original"
+grep -qF -- "- docs/" "$FAKE_CODEX_CALLS.prompt" && bad "Codex is not sent the English translation" || ok "Codex is not sent the English translation"
+setcfg i18n '{"source":"en"}'
+
+mv "$REPO/astra-docs.config.json" "$REPO/docs-site.config.json"
+expect 0 "the old config file name is still read" I18N stamp --all
+node "$PLUGIN/scripts/init.mjs" --repo "$REPO" --no-install > "$WORK/init-legacy.log" 2>&1
+has init-legacy.log 'git mv docs-site.config.json astra-docs.config.json' "init suggests renaming the old config file"
+[ -f "$REPO/astra-docs.config.json" ] && bad "init does not create a second config file" || ok "init does not create a second config file"
+mv "$REPO/docs-site.config.json" "$REPO/astra-docs.config.json"
+
+printf -- '---\ntitle: Draft note\ndraft: true\nstatus: draft\nupdated: 2026-11-14\nowner: platform team\n---\n\nNot ready.\n' > "$REPO/docs/reference/draft-note.md"
+syncvi reference/draft-note.md
+setcfg baseUrl '"/docs/"'
+setcfg review '{"codex":"off"}'
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" > "$WORK/check-baseurl.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "base URL /docs/: doc-check clean in both languages" || { bad "base URL /docs/: doc-check clean (got $code)"; tail -15 "$WORK/check-baseurl.log"; }
+has check-baseurl.log '== llms: ok' "a page with draft: true is not expected in the llms files"
+[ -f "$REPO/astra-docs/build/vi/md/reference/api.md" ] && ok "base URL /docs/: Vietnamese md export in place" || bad "base URL /docs/: Vietnamese md export in place"
+has repo/astra-docs/build/vi/md/index.md '](http://localhost/docs/vi/reference/api/)' "base URL /docs/: exported links are absolute and stay in Vietnamese"
+
+echo "9. design profile"
+D="$WORK/design"; rm -rf "$D"; cp -R "$ROOT/tests/fixture-design" "$D"; rm -rf "$D/fixed"
+node "$PLUGIN/scripts/design.mjs" --repo "$D" > "$WORK/design.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "design rules fail the broken design pages" || bad "design rules fail the broken design pages (exit $code)"
+has design.log '[design-requirement-unknown] docs/design/screens/plants.md:9  FR-9 is not in the requirement documents (product/prd.md)' "a requirement id missing from the PRD is reported with its line"
+has design.log '[design-image-undated] docs/design/screens/plants.md:11  image img/plants.png has no date' "an undated screenshot is reported"
+has design.log '[design-screen-duplicate] docs/design/screens/plants.md:1  screen S-2 is also claimed by docs/design/screens/plants-copy.md' "two pages for one screen code are reported"
+has design.log '[design-screen-requirement] docs/design/screens/plants-copy.md:1  screen S-2 cites no requirement id' "a screen page without requirements is reported"
+has design.log 'no design page has a {#may-change} section' "a set without the may-change section is reported"
+has design.log 'no design page has a {#names} section' "a set without the names table is reported"
+hasnt design.log 'docs/index.md' "pages of another profile are left to their own rules"
+hasnt design.log 'sign-in.md' "a correct screen page has no problem"
+cp -R "$ROOT/tests/fixture-design/fixed/." "$D/"
+node "$PLUGIN/scripts/design.mjs" --repo "$D" > "$WORK/design-fixed.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "design rules pass the fixed pages (a requirement id in a code span counts)" || { bad "design rules pass the fixed pages (exit $code)"; cat "$WORK/design-fixed.log"; }
+node -e 'const fs=require("fs"),f=process.argv[1],c=JSON.parse(fs.readFileSync(f));delete c.profiles[1].requirements;fs.writeFileSync(f,JSON.stringify(c))' "$D/astra-docs.config.json"
+node "$PLUGIN/scripts/profiles.mjs" resolve --repo "$D" > "$WORK/design-noreq.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "a design profile without requirement documents is a config problem" || bad "a design profile without requirements (exit $code)"
+has design-noreq.log 'profile "design" needs "requirements": a list of paths from the repo root' "the problem names the missing setting"
+node -e 'const fs=require("fs"),f=process.argv[1],c=JSON.parse(fs.readFileSync(f));c.profiles[1].requirements=["product/gone.md"];fs.writeFileSync(f,JSON.stringify(c))' "$D/astra-docs.config.json"
+node "$PLUGIN/scripts/profiles.mjs" resolve --repo "$D" > "$WORK/design-gone.log" 2>&1
+has design-gone.log 'profile "design": requirements path "product/gone.md" does not exist' "a requirement path that does not exist is reported"
+node "$PLUGIN/scripts/init.mjs" --repo "$WORK/adopt-nope" --profiles backend,design --no-install > "$WORK/init-design.log" 2>&1
+node -e 'const c=JSON.parse(require("fs").readFileSync(process.argv[1]));const d=c.profiles.find(e=>e.name==="design");process.exit(d&&d.pages&&d.pages[0]==="design/**"&&Array.isArray(d.requirements)?0:1)' "$WORK/adopt-nope/astra-docs.config.json" \
+  && ok "init writes the design entry with its pages and settings to fill" || bad "init writes the design entry with its pages and settings to fill"
+has init-design.log 'profile "design" needs "requirements"' "init says which setting to fill"
+# The review prompt names each page's sources of truth: code for backend pages, the documents for design pages.
+mkdir -p "$REPO/docs/design" "$REPO/product"; cp "$ROOT/tests/fixture-design/product/prd.md" "$REPO/product/prd.md"
+cp "$ROOT/tests/fixture-design/fixed/docs/design/how-to-read.md" "$REPO/docs/design/how-to-read.md"
+cp "$WORK/config.saved" "$WORK/config.before-design"; cp "$REPO/astra-docs.config.json" "$WORK/config.before-design"
+setcfg profiles '["backend",{"name":"design","pages":["design/**"],"requirements":["product/prd.md"]}]'
+echo "Another sentence." >> "$REPO/docs/reference/config.md"
+n=$(calls); echo '{"summary":"ok","pages_reviewed":[],"findings":[]}' > "$WORK/codex-out.json.$((n + 1))"
+setcfg review '{"codex":"required"}'
+expect 0 "review with a design page runs" RV auto
+grep -A1 -F -- "- docs/design/how-to-read.md" "$FAKE_CODEX_CALLS.prompt" | grep -qF "check against: product/prd.md (requirements)" && ok "Codex checks a design page against the requirement documents" || { bad "Codex checks a design page against the requirement documents"; grep -- '^- ' "$FAKE_CODEX_CALLS.prompt"; }
+grep -A1 -F -- "- docs/reference/config.md" "$FAKE_CODEX_CALLS.prompt" | grep -qF "check against: the code in this repository" && ok "Codex checks a backend page against the code" || bad "Codex checks a backend page against the code"
+# A finding whose page carries the sources line copied from the prompt still counts.
+echo "Yet another sentence." >> "$REPO/docs/reference/config.md"
+n=$(calls); cat > "$WORK/codex-out.json.$((n + 1))" <<'JSON'
+{"summary":"one","pages_reviewed":["docs/reference/config.md"],"findings":[
+ {"page":"docs/reference/config.md  (check against: the code in this repository)","quote":"Yet another sentence.","kind":"not-in-code","severity":"blocker","problem":"Not in the code.","evidence":"searched internal/"}]}
+JSON
+expect 1 "a finding with the sources suffix copied into its page still blocks the gate" RV auto
+cp "$ROOT/tests/fixture-design/docs/design/screens/plants-copy.md" "$REPO/docs/design/plants-copy.md"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-design.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "doc-check fails on a broken design page" || bad "doc-check fails on a broken design page (exit $code)"
+has check-design.log '[design-screen-requirement] docs/design/plants-copy.md:1' "doc-check runs the design rules"
+# End to end: design pages with images, translations and a "Try it" link build and check clean.
+rm -f "$REPO/docs/design/plants-copy.md"; mkdir -p "$REPO/docs/design/screens/img" "$REPO/prototype"
+cp "$ROOT/tests/fixture-design/prototype/app.html" "$REPO/prototype/app.html"
+cp "$ROOT/tests/fixture-design/docs/design/screens/sign-in.md" "$ROOT/tests/fixture-design/fixed/docs/design/screens/plants.md" "$ROOT/tests/fixture-design/fixed/docs/design/screens/plants-copy.md" "$REPO/docs/design/screens/"
+for i in sign-in plants; do printf '\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\1\0\0\0\1\x08\x06\0\0\0\x1f\x15\xc4\x89\0\0\0\rIDATx\x9cc\xf8\x0f\0\0\x01\x01\0\x05\x18\xd8N\0\0\0\0IEND\xaeB`\x82' > "$REPO/docs/design/screens/img/$i.png"; done
+setcfg profiles '["backend",{"name":"design","pages":["design/**"],"requirements":["product/prd.md"],"prototype":["prototype/app.html"]}]'
+setcfg review '{"codex":"off"}'
+mkdir -p "$REPO/$VI/design/screens"; syncvi design/how-to-read.md design/screens/sign-in.md design/screens/plants.md design/screens/plants-copy.md
+sed -i '' '/^Another sentence\.$/d; /^Yet another sentence\.$/d' "$REPO/docs/reference/config.md"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" > "$WORK/check-design-e2e.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "design pages build and check clean in both languages" || { bad "design pages build and check clean (exit $code)"; grep '^  \[' "$WORK/check-design-e2e.log" | head; }
+ls "$REPO/astra-docs/build/vi/design/screens/sign-in/index.html" > /dev/null 2>&1 && ok "the Vietnamese design page is built" || bad "the Vietnamese design page is built"
+has repo/astra-docs/build/design/screens/sign-in/index.html 'href=https://proto.example.com/app.html#sign-in' "a Try it link to the served prototype is kept as it is"
+rm -rf "$REPO/$VI/design" "$REPO/prototype"
+cp "$WORK/config.before-design" "$REPO/astra-docs.config.json"; rm -rf "$REPO/docs/design" "$REPO/product"
+
+echo
+[ $fail -eq 0 ] && echo "ALL PASS (logs in $WORK)" || echo "FAILED (logs in $WORK)"
+exit $fail
