@@ -126,6 +126,10 @@ hasnt markers.log 'translation-markers' "a marker with a note after it counts, i
 printf 'Extra (to confirm). Not a marker: (to confirmed) and (cần chốtx).\n' >> "$MK/docs/limits.md"; node "$PLUGIN/scripts/i18n.mjs" stamp limits.md --repo "$MK" > /dev/null 2>&1
 node "$PLUGIN/scripts/i18n.mjs" status --repo "$MK" > "$WORK/markers2.log" 2>&1
 has markers2.log 'the English page has 4 open-point markers and the Vietnamese page has 3' "an extra marker on one side is still reported, and look-alike words do not count"
+node "$PLUGIN/scripts/init.mjs" --repo "$WORK/adopt" --update --no-install > "$WORK/init-update.log" 2>&1
+has init-update.log 'updated astra-docs/docusaurus.config.js' "init --update lists the files it replaced"
+hasnt init-update.log 'the Codex review is on' "init --update does not repeat the first-init notes"
+hasnt init-update.log 'judged against' "init --update does not repeat the base note"
 # Every ${CLAUDE_PLUGIN_ROOT}/path a skill or agent names must exist.
 missing=$(grep -rhoE '\$\{CLAUDE_PLUGIN_ROOT\}/[A-Za-z0-9_./-]+' "$PLUGIN/skills" "$PLUGIN/agents" "$PLUGIN/profiles" 2>/dev/null | sort -u | sed 's|^\${CLAUDE_PLUGIN_ROOT}/||; s|[.]$||' | while read -r p; do [ -e "$PLUGIN/$p" ] || echo "$p"; done)
 [ -z "$missing" ] && ok "every plugin path named in skills and agents exists" || bad "plugin paths that do not exist: $missing"
@@ -555,6 +559,7 @@ cp "$ROOT/tests/fixture-design/docs/design/screens/plants-copy.md" "$REPO/docs/d
 node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-design.log" 2>&1; code=$?
 [ $code -eq 1 ] && ok "doc-check fails on a broken design page" || bad "doc-check fails on a broken design page (exit $code)"
 has check-design.log '[design-screen-requirement] docs/design/plants-copy.md:1' "doc-check runs the design rules"
+has check-design.log '== design: ' "doc-check gives the design rules a section of their own"
 # End to end: design pages with images, translations and a "Try it" link build and check clean.
 rm -f "$REPO/docs/design/plants-copy.md"; mkdir -p "$REPO/docs/design/screens/img" "$REPO/prototype"
 cp "$ROOT/tests/fixture-design/prototype/app.html" "$REPO/prototype/app.html"
@@ -611,6 +616,7 @@ cp "$ROOT/tests/fixture-mobile/docs/mobile/specs/sign-in.md" "$REPO/docs/mobile/
 setcfg profiles '["backend",{"name":"mobile-dev","pages":["mobile/**"]}]'
 node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-mobile.log" 2>&1
 has check-mobile.log '[mobile-spec-platform] docs/mobile/sign-in.md:1' "doc-check runs the mobile-dev rules"
+has check-mobile.log '== mobile-dev: 1 problem(s) (1 page(s), 1 spec(s))' "doc-check gives the mobile-dev rules a section of their own"
 cp "$WORK/config.before-mobile" "$REPO/astra-docs.config.json"; rm -rf "$REPO/docs/mobile"
 
 echo "11. product profile"
@@ -634,6 +640,10 @@ cp "$ROOT/tests/fixture-product/product/prd.md" "$REPO/product/prd.md"; cp "$ROO
 setcfg profiles '["backend",{"name":"product","pages":["product/**"],"requirements":["product/prd.md"]}]'
 node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-product.log" 2>&1
 has check-product.log '[product-requirement-unknown] docs/product/plants.md:11' "doc-check runs the product rules"
+has check-product.log '== product: 1 problem(s) (1 page(s), 2 requirement(s) defined)' "doc-check gives the product rules a section of their own"
+cp "$ROOT/tests/fixture-product/fixed/docs/product/requirements/plants.md" "$REPO/docs/product/plants.md"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-product-ok.log" 2>&1
+has check-product-ok.log '== product: ok (1 page(s), 1 requirement(s) defined)' "a clean product profile still says it ran"
 cp "$WORK/config.before-product" "$REPO/astra-docs.config.json"; rm -rf "$REPO/docs/product" "$REPO/product"
 
 echo

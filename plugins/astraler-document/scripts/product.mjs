@@ -40,7 +40,7 @@ function definedOn(line, ids) {
 }
 
 export function checkProduct(cfg, isExcluded) {
-  if (!profileNames(cfg).includes('product')) return [];
+  if (!profileNames(cfg).includes('product')) return null;
   const entry = profileEntry(cfg, 'product');
   const known = knownRequirements(cfg, entry);
   const problems = [];
@@ -60,6 +60,7 @@ export function checkProduct(cfg, isExcluded) {
       else defined.set(def, `${shown}:${l.n}`);
     }
   }
+  problems.stats = `${pages.length} page(s), ${defined.size} requirement(s) defined`;
   return problems;
 }
 
@@ -67,7 +68,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const opt = parseArgs(process.argv.slice(2));
   let cfg;
   try { cfg = loadConfig(opt.repo || process.cwd()); } catch (e) { console.error(e.message); process.exit(2); }
-  const problems = checkProduct(cfg, excludeMatcher(cfg));
+  const problems = checkProduct(cfg, excludeMatcher(cfg)) || [];
   for (const p of problems) console.log(`[${p.rule}] ${p.file}${p.line ? `:${p.line}` : ''}  ${p.message}`);
   console.log(problems.length ? `${problems.length} problem(s)` : 'product: ok');
   process.exit(problems.length ? 1 : 0);

@@ -24,7 +24,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/check.mjs" --no-build
 
 Exit code 0 is clean, 1 means problems were found, 2 means the check could not run (no `astra-docs.config.json` or no installed site: run doc-init). `--no-build` reuses the last build, `--no-drift` skips drift, `--no-review` skips the Codex review, `--json` prints the problems as JSON.
 
-Each problem is one line: `[rule] file:line  message`. The last line counts the problems by rule, for example `doc-check: 2 problem(s): translation-stale x1, broken-link x1 (review: ...)`. Read the whole output before fixing, since one edit often causes a second problem elsewhere (a corrected sentence makes its translation stale).
+Each step prints a `== <step>: ok` or `== <step>: N problem(s)` line; each role profile with rules (design, mobile-dev, product) has its own step that says how many pages it checked. Each problem is one line: `[rule] file:line  message`. The last line counts the problems by rule, for example `doc-check: 2 problem(s): translation-stale x1, broken-link x1 (review: ...)`. Read the whole output before fixing, since one edit often causes a second problem elsewhere (a corrected sentence makes its translation stale).
 
 ## What each rule means and how to fix it
 

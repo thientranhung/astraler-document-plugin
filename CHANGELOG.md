@@ -2,7 +2,6 @@
 
 ## Later
 
-- `init --update` prints only what it replaced and kept, not every note of a first init again.
 - Per-language source folders (`i18n.dirs`), so a Vietnamese original does not live inside the site folder. Deferred: it changes how the site is built, and no project is blocked by it.
 - Design rules that depend on the prototype's format: copy on a page matches the prototype word for word, and "Try it" links open the right state. To be built as extractors, like drift, once a real prototype shows the format.
 - Profile `ua`. UA has no company standard yet: lean on a third-party skill or ask the user.
@@ -11,6 +10,11 @@
 - Confluence channel: follow the company rules for documents in the project space (the folder tree of the mobile project document structure, plain English, the PM approves before a page is filed, old versions move to Archive).
 - Confluence channel, two-way. Confluence has no Mermaid and no MDX, so its pages are written for Confluence, not mirrored: a diagram or interactive part becomes a short summary plus a link to the same section on the online astra-docs site (or an image when there is no site). Edits made on Confluence come back as a change to review. When both sides changed a page, neither wins on its own: the user decides.
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
+
+## 0.6.1 (2026-11-15)
+
+- doc-check gives each role profile that has rules (design, mobile-dev, product) a section of its own, with what it covered: `== product: ok (12 page(s), 140 requirement(s) defined)`. Before, those rules were folded into lint, and a clean run did not show that they ran.
+- `init --update` lists the files it replaced and kept, without repeating the notes of a first init.
 
 ## 0.6.0 (2026-11-15)
 

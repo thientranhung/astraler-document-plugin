@@ -26,7 +26,7 @@ import { pageProfile, profileEntry, profileNames } from './profiles.mjs';
 const PLATFORMS = ['ios', 'android', 'both'];
 
 export function checkMobile(cfg, isExcluded) {
-  if (!profileNames(cfg).includes('mobile-dev')) return [];
+  if (!profileNames(cfg).includes('mobile-dev')) return null;
   const entry = profileEntry(cfg, 'mobile-dev');
   const hasRequirements = Array.isArray(entry.requirements) && entry.requirements.length > 0;
   const known = hasRequirements ? knownRequirements(cfg, entry) : null;
@@ -54,6 +54,7 @@ export function checkMobile(cfg, isExcluded) {
     if (specs.has(key)) add('mobile-spec-duplicate', 1, `spec ${frontmatter.spec} for ${platform} is also written in ${specs.get(key)}`);
     else specs.set(key, shown);
   }
+  problems.stats = `${pages.length} page(s), ${specs.size} spec(s)`;
   return problems;
 }
 
@@ -61,7 +62,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const opt = parseArgs(process.argv.slice(2));
   let cfg;
   try { cfg = loadConfig(opt.repo || process.cwd()); } catch (e) { console.error(e.message); process.exit(2); }
-  const problems = checkMobile(cfg, excludeMatcher(cfg));
+  const problems = checkMobile(cfg, excludeMatcher(cfg)) || [];
   for (const p of problems) console.log(`[${p.rule}] ${p.file}${p.line ? `:${p.line}` : ''}  ${p.message}`);
   console.log(problems.length ? `${problems.length} problem(s)` : 'mobile-dev: ok');
   process.exit(problems.length ? 1 : 0);

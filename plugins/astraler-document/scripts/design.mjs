@@ -26,7 +26,7 @@ import { citedOnLine, knownRequirements } from './lib/requirements.mjs';
 import { pageProfile, profileEntry, profileNames } from './profiles.mjs';
 
 export function checkDesign(cfg, isExcluded) {
-  if (!profileNames(cfg).includes('design')) return [];
+  if (!profileNames(cfg).includes('design')) return null;
   const entry = profileEntry(cfg, 'design');
   const known = knownRequirements(cfg, entry);
   const problems = [];
@@ -62,6 +62,7 @@ export function checkDesign(cfg, isExcluded) {
     if (!sections.has('may-change')) problems.push({ rule: 'design-set-section', file: where, message: 'no design page has a {#may-change} section: what a designer may change and what must stay' });
     if (!sections.has('names')) problems.push({ rule: 'design-set-section', file: where, message: 'no design page has a {#names} section: one name per state, with its UI label and API value' });
   }
+  problems.stats = `${pages.length} page(s), ${screens.size} screen(s)`;
   return problems;
 }
 
@@ -69,7 +70,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const opt = parseArgs(process.argv.slice(2));
   let cfg;
   try { cfg = loadConfig(opt.repo || process.cwd()); } catch (e) { console.error(e.message); process.exit(2); }
-  const problems = checkDesign(cfg, excludeMatcher(cfg));
+  const problems = checkDesign(cfg, excludeMatcher(cfg)) || [];
   for (const p of problems) console.log(`[${p.rule}] ${p.file}${p.line ? `:${p.line}` : ''}  ${p.message}`);
   console.log(problems.length ? `${problems.length} problem(s)` : 'design: ok');
   process.exit(problems.length ? 1 : 0);

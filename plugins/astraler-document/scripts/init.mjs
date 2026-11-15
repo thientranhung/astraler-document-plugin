@@ -172,6 +172,7 @@ if (!opt['no-install']) {
   console.log('npm install (this takes a minute)...');
   execFileSync('npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: siteDir, stdio: 'inherit' });
 }
+if (!opt.update) {
 console.log(`note    the Codex review is on (review.codex: "${cfg.review?.codex ?? DEFAULTS.review.codex}"): doc-check sends changed pages to the codex CLI when it is installed and logged in, on that account's ChatGPT quota. Set review.codex to "off" in ${CONFIG_NAME} to turn it off for this repo.`);
 console.log(`note    the site is bilingual: English pages in ${cfg.source}/, Vietnamese pages in ${path.relative(repo, viDir)}/. The original language is "${cfg.i18n?.source ?? DEFAULTS.i18n.source}" (i18n.source).${(cfg.i18n?.missing ?? DEFAULTS.i18n.missing) === 'warn' ? ' Pages without a translation only warn for now (i18n.missing: "warn"); set it to "error" once the set is translated.' : ''}`);
 console.log(`note    new or changed pages are judged against "${cfg.i18n?.base ?? DEFAULTS.i18n.base}" (i18n.base) for the translation rule; the Codex review compares with "${cfg.review?.base ?? DEFAULTS.review.base}" (review.base).`);
@@ -181,4 +182,5 @@ for (const e of (cfg.profiles || []).filter((x) => typeof x === 'object')) {
   }
 }
 console.log(`note    role profiles: ${(cfg.profiles || DEFAULTS.profiles).map((e) => (typeof e === 'string' ? e : e.name)).join(', ')} (profiles). doc-write plans pages from them; add one with --profiles or in ${CONFIG_NAME}.`);
+}
 console.log(`\nSite ready in ${path.relative(repo, siteDir) || '.'}/. Next: run doc-check.`);
