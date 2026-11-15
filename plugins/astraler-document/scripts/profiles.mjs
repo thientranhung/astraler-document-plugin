@@ -83,7 +83,10 @@ export function checkConfigProfiles(cfg) {
     for (const k of profileMeta(e.name).required) {
       const v = e[k];
       if (!Array.isArray(v) || !v.length) { problems.push(`profile "${e.name}" needs "${k}": a list of paths from the repo root`); continue; }
-      for (const p of v) if (!fs.existsSync(path.resolve(cfg.repoRoot, p))) problems.push(`profile "${e.name}": ${k} path "${p}" does not exist`);
+      for (const p of v) {
+        if (/^[a-z]+:\/\//i.test(p)) problems.push(`profile "${e.name}": ${k} must be files in the repo, and "${p}" is a URL; the check cannot read it. Export the document into the repo (for example as Markdown) and list that file`);
+        else if (!fs.existsSync(path.resolve(cfg.repoRoot, p))) problems.push(`profile "${e.name}": ${k} path "${p}" does not exist`);
+      }
     }
   }
   return problems.map((message) => ({ rule: 'config-profile', file: CONFIG_NAME, message }));

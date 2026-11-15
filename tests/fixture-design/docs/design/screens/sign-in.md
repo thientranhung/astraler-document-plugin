@@ -6,7 +6,7 @@ updated: 2026-11-15
 owner: app team
 ---
 
-Requirements: FR-1
+Requirements: REQ-1
 
 Try it: [default](https://proto.example.com/app.html#sign-in)
 

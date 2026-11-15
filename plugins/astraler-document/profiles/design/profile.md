@@ -6,7 +6,9 @@ Designers who turn a wireframe or prototype into the final interface, and the PM
 
 ## Company standard {#standard}
 
-When the `astraler-knowledge` MCP server answers, ask it for the company's standard for UI and UX documentation for designers (layers, screen page shape, naming of screens and states). Where it has one, it replaces the page set and shapes below; the rules of the target repo still come first. When it has none or does not answer, use this profile as written.
+When the `astraler-knowledge` MCP server answers, search it with scope `company` for a standard on UI and UX documentation for designers, and read the PRD Guideline and Template. Where the knowledge base has a design-doc standard, it replaces the page set and shapes below; the rules of the target repo still come first. When it has none or does not answer, use this profile as written.
+
+What the company standard already fixes (PRD Guideline and Template): requirements are numbered `REQ-1`, `REQ-2` in the PRD's Scope section, and tickets and agents cite those ids; the PRD's Experience section is owned by design and holds the Figma links, one for the feature or one per requirement. Design pages cite the same `REQ-` ids and link to the same Figma frames; they never renumber a requirement.
 
 ## Page set {#page-set}
 
@@ -39,9 +41,9 @@ The frame first: home page, how to read the design docs, names, open points. The
 
 ## Sources of truth {#sources}
 
-The prototype or wireframe for layout, copy and states. The requirement documents for behaviour, by requirement id. The design pages explain both and invent neither: a state, a button or a rule that is in neither source is marked to confirm. When the two sources disagree, record both on the open-points page.
+The prototype, wireframe or Figma file for layout, copy and states. The requirement documents for behaviour, by requirement id. The design pages explain both and invent neither: a state, a button or a rule that is in neither source is marked to confirm. When the two sources disagree, record both on the open-points page.
 
-Settings on the `design` entry of `profiles`: `pages` (globs under the docs folder), `requirements` (required: paths of the requirement documents), `requirementPattern` (default `\bFR-\d+\b`), `prototype` (paths of the prototype or wireframe files).
+Settings on the `design` entry of `profiles`: `pages` (globs under the docs folder), `requirements` (required: files in the repo holding the requirement documents; a PRD kept in Confluence is exported into the repo so the check can read it), `requirementPattern` (default `\bREQ-\d+\b`, the company PRD numbering), `prototype` (files of a prototype or wireframe in the repo, or URLs such as the Figma file).
 
 ## Readers {#readers}
 

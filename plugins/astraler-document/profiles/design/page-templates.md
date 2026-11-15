@@ -32,7 +32,7 @@ UI copy is written exactly as the prototype shows it, in a code span: `` `Contin
 ## Names {#names}
 | State | UI label | API value | Defined in |
 |---|---|---|---|
-| Waiting | `Waiting` | `pending` | FR-12 |
+| Waiting | `Waiting` | `pending` | REQ-12 |
 ```
 
 One name per state across every page. A second word for the same thing is a finding.
@@ -42,7 +42,7 @@ One name per state across every page. A second word for the same thing is a find
 Frontmatter also has `screen: <code>`. One screen, or a small group that serves one task; a page that grows past one task is split.
 
 ```markdown
-Requirements: [FR-3](<link to the requirement>), [FR-4](...)
+Requirements: [REQ-3](<link to the requirement>), [REQ-4](...)
 
 Try it: [default](https://<where the prototype is served>/#<state>), [empty](...)
 
@@ -88,7 +88,7 @@ Every state the prototype has gets its section; a state the page names and the p
 ```markdown
 | Code | Screen | Page | Requirements | Status |
 |---|---|---|---|---|
-| S-1 | Sign in | [Sign in](screens/sign-in.md) | FR-1, FR-2 | described |
+| S-1 | Sign in | [Sign in](screens/sign-in.md) | REQ-1, REQ-2 | described |
 ```
 
 A screen with no page yet has status `not described`; the open-points page counts them.

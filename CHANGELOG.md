@@ -4,9 +4,20 @@
 
 - Design rules that depend on the prototype's format: copy on a page matches the prototype word for word, and "Try it" links open the right state. To be built as extractors, like drift, once a real prototype shows the format.
 - Profiles `mobile-dev`, `ua` and `pm`, once the company standard has been read from `astraler-knowledge`. UA has no standard yet: lean on a third-party skill or ask the user.
-- Realign `design` with the company standard once `astraler-knowledge` can be read; it was built before that.
+- The knowledge base has no standard yet for UI/UX docs for designers, dev specs (2.2) or UA (3.1). Revisit the profiles when one appears.
+- Confluence channel: follow the company rules for documents in the project space (the folder tree of the mobile project document structure, plain English, the PM approves before a page is filed, old versions move to Archive).
 - Confluence channel, two-way. Confluence has no Mermaid and no MDX, so its pages are written for Confluence, not mirrored: a diagram or interactive part becomes a short summary plus a link to the same section on the online astra-docs site (or an image when there is no site). Edits made on Confluence come back as a change to review. When both sides changed a page, neither wins on its own: the user decides.
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
+
+## 0.4.1 (2026-11-15)
+
+Design profile aligned with the company PRD standard, read from `astraler-knowledge` (PRD Guideline and Template v1.0).
+
+- Requirement ids default to `REQ-1`, `REQ-2` (`requirementPattern` default `\bREQ-\d+\b`), as the company PRD numbers them. A team that uses another numbering sets `requirementPattern`.
+- `prototype` may list URLs, such as the Figma file the PRD's Experience section links to.
+- `requirements` must be files in the repo: a URL is a `config-profile` problem that says to export the PRD into the repo, since the check cannot read it.
+- doc-write opens a knowledge section only by an id a search returned, and reads a whole standard with `get_document`; a guessed id finds nothing.
+- The design profile names what the company standard fixes: `REQ-` ids from the PRD's Scope, Figma links from its Experience section.
 
 ## 0.4.0 (2026-11-15)
 

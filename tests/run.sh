@@ -478,7 +478,7 @@ echo "9. design profile"
 D="$WORK/design"; rm -rf "$D"; cp -R "$ROOT/tests/fixture-design" "$D"; rm -rf "$D/fixed"
 node "$PLUGIN/scripts/design.mjs" --repo "$D" > "$WORK/design.log" 2>&1; code=$?
 [ $code -eq 1 ] && ok "design rules fail the broken design pages" || bad "design rules fail the broken design pages (exit $code)"
-has design.log '[design-requirement-unknown] docs/design/screens/plants.md:9  FR-9 is not in the requirement documents (product/prd.md)' "a requirement id missing from the PRD is reported with its line"
+has design.log '[design-requirement-unknown] docs/design/screens/plants.md:9  REQ-9 is not in the requirement documents (product/prd.md)' "a requirement id missing from the PRD is reported with its line"
 has design.log '[design-image-undated] docs/design/screens/plants.md:11  image img/plants.png has no date' "an undated screenshot is reported"
 has design.log '[design-screen-duplicate] docs/design/screens/plants.md:1  screen S-2 is also claimed by docs/design/screens/plants-copy.md' "two pages for one screen code are reported"
 has design.log '[design-screen-requirement] docs/design/screens/plants-copy.md:1  screen S-2 cites no requirement id' "a screen page without requirements is reported"
@@ -489,6 +489,18 @@ hasnt design.log 'sign-in.md' "a correct screen page has no problem"
 cp -R "$ROOT/tests/fixture-design/fixed/." "$D/"
 node "$PLUGIN/scripts/design.mjs" --repo "$D" > "$WORK/design-fixed.log" 2>&1; code=$?
 [ $code -eq 0 ] && ok "design rules pass the fixed pages (a requirement id in a code span counts)" || { bad "design rules pass the fixed pages (exit $code)"; cat "$WORK/design-fixed.log"; }
+# A team that numbers requirements FR-x sets its own pattern.
+node -e 'const fs=require("fs"),f=process.argv[1],c=JSON.parse(fs.readFileSync(f));c.profiles[1].requirementPattern="\\bFR-\\d+\\b";fs.writeFileSync(f,JSON.stringify(c))' "$D/astra-docs.config.json"
+printf -- '- FR-7: legacy numbering.\n' >> "$D/product/prd.md"; printf -- '\nAlso FR-7 and FR-8.\n' >> "$D/docs/design/screens/sign-in.md"
+node "$PLUGIN/scripts/design.mjs" --repo "$D" > "$WORK/design-fr.log" 2>&1
+has design-fr.log 'FR-8 is not in the requirement documents' "requirementPattern replaces the default REQ-x ids"
+hasnt design-fr.log 'FR-7 is not' "an FR id that is in the documents passes under the custom pattern"
+# The prototype may be a Figma file: a URL, not a path.
+node -e 'const fs=require("fs"),f=process.argv[1],c=JSON.parse(fs.readFileSync(f));c.profiles[1].prototype=["https://www.figma.com/design/abc/app"];fs.writeFileSync(f,JSON.stringify(c))' "$D/astra-docs.config.json"
+node "$PLUGIN/scripts/profiles.mjs" resolve --repo "$D" > "$WORK/design-figma.log" 2>&1 && ok "a Figma URL is a valid prototype source" || { bad "a Figma URL is a valid prototype source"; cat "$WORK/design-figma.log"; }
+node -e 'const fs=require("fs"),f=process.argv[1],c=JSON.parse(fs.readFileSync(f));c.profiles[1].requirements=["https://example.atlassian.net/wiki/spaces/APP/pages/1"];fs.writeFileSync(f,JSON.stringify(c))' "$D/astra-docs.config.json"
+node "$PLUGIN/scripts/profiles.mjs" resolve --repo "$D" > "$WORK/design-requrl.log" 2>&1
+has design-requrl.log 'requirements must be files in the repo' "a requirement document given as a URL is refused with the reason"
 node -e 'const fs=require("fs"),f=process.argv[1],c=JSON.parse(fs.readFileSync(f));delete c.profiles[1].requirements;fs.writeFileSync(f,JSON.stringify(c))' "$D/astra-docs.config.json"
 node "$PLUGIN/scripts/profiles.mjs" resolve --repo "$D" > "$WORK/design-noreq.log" 2>&1; code=$?
 [ $code -eq 1 ] && ok "a design profile without requirement documents is a config problem" || bad "a design profile without requirements (exit $code)"

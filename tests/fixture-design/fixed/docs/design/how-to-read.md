@@ -14,10 +14,10 @@ Two screens.
 | Area | May change | Must stay | Why |
 |---|---|---|---|
 | Colour | yes | | |
-| Copy of a primary action | | yes | FR-1 |
+| Copy of a primary action | | yes | REQ-1 |
 
 ## Names {#names}
 
 | State | UI label | API value | Defined in |
 |---|---|---|---|
-| Due | `Due today` | `due` | FR-3 |
+| Due | `Due today` | `due` | REQ-3 |

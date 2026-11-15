@@ -6,4 +6,4 @@ updated: 2026-11-15
 owner: app team
 ---
 
-Requirements: `FR-2`
+Requirements: `REQ-2`

@@ -15,7 +15,7 @@
 //
 // Settings, on the "design" entry of "profiles":
 //   requirements        paths (files or folders, from the repo root) of the requirement documents
-//   requirementPattern  regular expression for a requirement id, default "\bFR-\d+\b"
+//   requirementPattern  regular expression for a requirement id, default "\bREQ-\d+\b"
 // Exit code: 0 clean, 1 problems found, 2 could not run.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,7 +24,8 @@ import { loadConfig } from '../templates/site/src/site-config.mjs';
 import { excludeMatcher, parseArgs, parsePage, publishedPages, toPosix, walk } from './lib/util.mjs';
 import { pageProfile, profileEntry, profileNames } from './profiles.mjs';
 
-const DEFAULT_PATTERN = '\\bFR-\\d+\\b';
+// The company PRD template numbers requirements REQ-1, REQ-2 (PRD Guideline and Template, Scope).
+const DEFAULT_PATTERN = '\\bREQ-\\d+\\b';
 
 function readSources(cfg, paths) {
   let text = '';
@@ -56,7 +57,7 @@ export function checkDesign(cfg, isExcluded) {
       const h = /^#{2,6}\s.*\{#([\w-]+)\}\s*$/.exec(l.raw);
       if (h && !l.code) sections.add(h[1]);
       if (l.code) continue;
-      // Ids in code spans count too: a writer may put FR-3 in backticks.
+      // Ids in code spans count too: a writer may put REQ-3 in backticks.
       for (const id of l.raw.match(pattern) || []) {
         cited.add(id);
         if (!known.has(id)) add('design-requirement-unknown', l.n, `${id} is not in the requirement documents (${(entry.requirements || []).join(', ')})`);
