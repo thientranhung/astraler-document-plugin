@@ -73,7 +73,7 @@ One file at the root of the target repo, `astra-docs.config.json`:
 | `repoUrl` | empty | For example `https://github.com/org/repo/blob/main`. Links that leave `source` point here; when empty they become plain text |
 | `exclude` | `[]` | Globs relative to `source` that are not published |
 | `allowExcludedLinkPrefixes` | `[]` | Path prefixes under `source` whose excluded pages may still be linked; those links go to `repoUrl` |
-| `frontmatter.required` | `status`, `updated`, `owner` | Keys every published page must have |
+| `frontmatter.required` | `status`, `updated`, `owner` | Keys every published page must have. doc-init takes `--frontmatter-required` and, when most pages lack the defaults, prints the keys they do use |
 | `rowIdPattern` | codes like `ERR-12` | Regular expression for first cells that get a row id |
 | `numberedRowIds` | `{ "heading": "^(.*)$", "format": "{base}-{n}" }` | Ids for the rows of a table whose first header cell is `#` (open points, decisions): row 17 under the heading `{#to-confirm}` is `#to-confirm-17`. `heading` is a regular expression on the heading's id whose first group is `{base}`; `false` turns it off |
 | `citations` | `file-line` | How the writer cites code: `file-line` or `module`. doc-init sets `module` when the repo's `CLAUDE.md` or `AGENTS.md` forbids file paths or line numbers in docs, and prints the rule it found |

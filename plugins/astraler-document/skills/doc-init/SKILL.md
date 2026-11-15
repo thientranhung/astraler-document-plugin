@@ -10,7 +10,7 @@ Sets up a Docusaurus 3 site that reads the repository's existing docs folder in 
 
 ## Steps
 
-1. Read the target repo's `CLAUDE.md` and `AGENTS.md`. Their rules win over this skill. Look for two things: where new directories may be created (decides `siteDir`), and how sources may be cited (`citations`: `file-line` or `module`). The scaffold sets `citations` to `module` on its own when one of those files forbids file paths or line numbers, and prints the rule it found; pass `--citations` only when it read the rule wrong.
+1. Read the target repo's `CLAUDE.md` and `AGENTS.md`. Their rules win over this skill. Look for two things: where new directories may be created (decides `siteDir`), and how sources may be cited (`citations`: `file-line` or `module`). The scaffold sets `citations` to `module` on its own when one of those files, `.claude/CLAUDE.md` or a project agent in `.claude/agents/` forbids file paths or line numbers, and prints the rule it found, or that it found none; pass `--citations` only when it read the rule wrong.
 
 2. Decide the settings. Take them from the repo; ask the user only for a value you cannot find.
 
@@ -26,6 +26,7 @@ Sets up a Docusaurus 3 site that reads the repository's existing docs folder in 
    | Unpublished parts | `--exclude` (repeatable) | Globs relative to the docs folder for drafts, archives, internal notes |
    | Public URL | `--url`, `--base-url` | Where the site will be served, when known |
    | Dev URL name | `--portless-name` | Short name; the dev server is `https://<name>.localhost` |
+   | Required frontmatter | `--frontmatter-required` | Comma-separated keys every page must have; default `status,updated,owner`. Look at the keys most existing pages already use: init counts them and prints a note when the defaults are rare. A repo with its own convention (for example `last-reviewed`) keeps it |
    | Role profiles | `--profiles` | Comma-separated, from `${CLAUDE_PLUGIN_ROOT}/profiles/` (`node "${CLAUDE_PLUGIN_ROOT}/scripts/profiles.mjs" list`). Default `backend`. Pick from who will read the docs, as the user says it: backend developers, designers, and so on. A profile with settings is written as an entry to fill: for `design`, set `pages` (default `design/**`), `requirements` (required) and `prototype` with paths from the repo root; doc-check reports `config-profile` until `requirements` is set |
 
 3. Run the scaffold from the repo root:

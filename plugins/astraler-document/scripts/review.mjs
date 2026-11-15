@@ -75,7 +75,7 @@ function renderReport(cfg, s) {
     lines.push(`### ${f.id} (${f.severity}, ${f.kind}, round ${f.round})`, '',
       `Page: \`${cfg.originalRel}/${f.page}\`${f.repeatOf ? `. Raised again after ${f.repeatOf} was rejected.` : ''}`, '',
       `> ${f.quote.replace(/\n/g, ' ')}`, '',
-      `Problem: ${f.problem}`, '', `Evidence from the code: ${f.evidence}`, '',
+      `Problem: ${f.problem}`, '', `Evidence: ${f.evidence}`, '',
       `Response: ${f.status}${f.reason ? `. ${f.reason}` : ''}${f.replyEvidence ? ` Evidence: ${f.replyEvidence}` : ''}${f.confirmedInRound ? ` (not raised again in round ${f.confirmedInRound})` : ''}`, '');
   }
   if (s.dropped.length) {
@@ -276,7 +276,8 @@ function finish(cfg, state, evaluation) {
   state.result = escalated ? `passed with ${escalated} blocker(s) escalated to a human decision` : 'passed';
   for (const p of Object.keys(state.pages)) state.pages[p] = hashOf(cfg, p);
   saveState(cfg, state);
-  return { status: 'passed', summary: `${state.result} (${state.findings.length} finding(s), ${state.calls.length} Codex call(s))`, notes: evaluation.notes, problems: [], report: reportPath(cfg, state) };
+  const unanswered = state.findings.filter((f) => f.severity !== 'blocker' && f.status === 'open').length;
+  return { status: 'passed', summary: `${state.result} (${state.findings.length} finding(s), ${state.calls.length} Codex call(s))${unanswered ? `; ${unanswered} major or minor finding(s) without a response: answer them with review.mjs respond, also after the close` : ''}`, notes: evaluation.notes, problems: [], report: reportPath(cfg, state) };
 }
 
 const reportPath = (cfg, state) => toPosix(path.relative(cfg.repoRoot, state.file.replace(/\.json$/, '.md')));
@@ -350,8 +351,17 @@ function respond(cfg, opt) {
   if (status === 'fixed' && quoteOnPage(cfg, f.page, f.quote)) throw new Stop(2, `${id} cannot be marked fixed: the quoted passage is still on ${cfg.originalRel}/${f.page}: "${f.quote}"`);
   if (!opt.reason) throw new Stop(2, 'a response needs --reason');
   if (status === 'rejected' && !opt.evidence) throw new Stop(2, 'rejecting a finding needs --evidence: the code that supports what the page says');
-  if (status === 'escalated' && !(f.repeatOf || state.round >= state.maxRounds)) {
-    throw new Stop(2, `${id} can be escalated only after Codex has raised it again or the last round is over. Fix it, or reject it with evidence first`);
+  if (status === 'escalated') {
+    // A disagreement between the two models goes to a person only after Codex has looked again. A contradiction
+    // between two pages or sources, a major or minor finding, or a finding of a closed review is a decision
+    // the writer cannot take, so it can go to a person at once, once its id is on a published page.
+    const atOnce = f.kind === 'cross-page-contradiction' || f.severity !== 'blocker' || state.closed;
+    if (!(f.repeatOf || state.round >= state.maxRounds || atOnce)) {
+      throw new Stop(2, `${id} can be escalated only after Codex has raised it again or the last round is over. Fix it, or reject it with evidence first`);
+    }
+    if (atOnce && !publishedPages(cfg, excludeMatcher(cfg), cfg.originalDir).some((p) => fs.readFileSync(path.join(cfg.originalDir, p), 'utf8').includes(id))) {
+      throw new Stop(2, `add a row that contains ${id} to the open-points page first, with both positions and the evidence for each; then escalate it`);
+    }
   }
   Object.assign(f, { status, reason: opt.reason, replyEvidence: opt.evidence || '' });
   delete f.confirmedInRound;
@@ -359,11 +369,11 @@ function respond(cfg, opt) {
   // Say what is left, and which next step costs a Codex call.
   const ev = state.closed ? null : evaluate(cfg, state);
   const left = ev ? ev.problems.length : 0;
-  const next = !ev ? 'the review is already closed'
+  const next = !ev ? `the review closed earlier; its result stays "${state.result}"`
     : left ? `${left} finding(s) still block the gate`
       : ev.rerun.length ? `next: "review.mjs auto" sends ${ev.rerun.length} page(s) to Codex again (round ${state.round + 1} of ${state.maxRounds}, one Codex call)`
         : 'nothing blocks the gate now; run "review.mjs gate" to close the review (no Codex call), then doc-check';
-  return { status: 'recorded', summary: `${id} recorded as ${status}; ${next}`, notes: status === 'fixed' ? ['if the page has a translation, update it and run "i18n.mjs stamp <page>", or doc-check reports translation-stale'] : [], problems: [] };
+  return { status: 'recorded', summary: `${id} recorded as ${status}${state.closed ? ` in ${reportPath(cfg, state)}` : ''}; ${next}`, notes: status === 'fixed' ? ['if the page has a translation, update it and run "i18n.mjs stamp <page>", or doc-check reports translation-stale'] : [], problems: [] };
 }
 
 // ---------- command line ----------

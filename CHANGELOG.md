@@ -11,6 +11,24 @@
 - Confluence channel, two-way. Confluence has no Mermaid and no MDX, so its pages are written for Confluence, not mirrored: a diagram or interactive part becomes a short summary plus a link to the same section on the online astra-docs site (or an image when there is no site). Edits made on Confluence come back as a change to review. When both sides changed a page, neither wins on its own: the user decides.
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
 
+## 0.6.2 (2026-11-16)
+
+Fixes from the first Codex reviews on a real project.
+
+- A finding can go to a person at once when it is a contradiction between two pages or sources (`cross-page-contradiction`), a major or minor finding, or part of a closed review, once its id is on a published page. Before, such a finding could be escalated only after Codex raised it again, and a closed review had no round left, so it could be neither fixed, rejected nor escalated.
+- A review that passes with major or minor findings still unanswered says how many in its result line.
+- An answer given after a review has closed says where it was recorded (the review's report) and that the closed result stays. Before, it only said "the review is already closed".
+- The review report labels Codex's evidence "Evidence", since design and product pages are checked against documents, not code.
+- doc-review: advice for old pages, which yield new findings on every reread: review each once, settle its blockers, answer its major findings, move on.
+
+Fixes from a first run on a 217-page repo:
+
+- `llms-full.txt` is counted by the page headers the exporter writes, so a page whose body has a line starting with `Source:` no longer adds a page. `llms.txt` escapes brackets in titles and the check reads them, so a title such as `Finding - [WITHDRAWN] ...` is counted.
+- Folders with the same name under different parents (`services/a/tests`, `services/b/tests`) get a sidebar key from their path, so the Vietnamese build no longer fails on a duplicate translation key. Existing sites need `doc-init --update`.
+- A failed build shows its cause: stack frames are dropped from the message, so the `[cause]` line is in view.
+- New lint rule `link-folder`: a relative link to a docs folder that has no index page. Before, only the build caught it.
+- doc-init counts the frontmatter keys the pages already use and says so when the defaults (`status`, `updated`, `owner`) are rare; new flag `--frontmatter-required`. It always prints why `citations` is what it is, and also reads the rule from project agents in `.claude/agents/`.
+
 ## 0.6.1 (2026-11-15)
 
 - doc-check gives each role profile that has rules (design, mobile-dev, product) a section of its own, with what it covered: `== product: ok (12 page(s), 140 requirement(s) defined)`. Before, those rules were folded into lint, and a clean run did not show that they ran.

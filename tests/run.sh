@@ -130,6 +130,23 @@ node "$PLUGIN/scripts/init.mjs" --repo "$WORK/adopt" --update --no-install > "$W
 has init-update.log 'updated astra-docs/docusaurus.config.js' "init --update lists the files it replaced"
 hasnt init-update.log 'the Codex review is on' "init --update does not repeat the first-init notes"
 hasnt init-update.log 'judged against' "init --update does not repeat the base note"
+# Frontmatter keys: init says which keys the pages already use when the default ones are rare.
+FM="$WORK/adopt-fm"; rm -rf "$FM"; mkdir -p "$FM/docs"
+for i in 1 2 3; do printf -- '---\ntitle: Page %s\nlast-reviewed: 2026-11-01\n---\n\nText.\n' $i > "$FM/docs/p$i.md"; done
+node "$PLUGIN/scripts/init.mjs" --repo "$FM" --no-install > "$WORK/init-fm.log" 2>&1
+has init-fm.log 'frontmatter.required is status, updated, owner, and of 3 page(s) 0 have status, 0 updated, 0 owner' "init counts how many pages have the required keys"
+has init-fm.log 'last-reviewed (3)' "init names the keys the pages already use"
+has init-fm.log '--frontmatter-required' "init says how to change it"
+rm -rf "$FM/astra-docs" "$FM/astra-docs.config.json"
+node "$PLUGIN/scripts/init.mjs" --repo "$FM" --frontmatter-required last-reviewed --no-install > /dev/null 2>&1
+grep -A2 '"required"' "$FM/astra-docs.config.json" | grep -q '"last-reviewed"' && ok "--frontmatter-required sets frontmatter.required" || bad "--frontmatter-required sets frontmatter.required"
+# Citations: the decision is always printed, and a rule in a project agent file counts.
+has init-adopt.log 'citations: "file-line" (no rule against file paths or line numbers in CLAUDE.md, AGENTS.md, .claude/CLAUDE.md, .claude/agents/)' "init says why citations is file-line"
+CA="$WORK/adopt-agent"; rm -rf "$CA"; mkdir -p "$CA/docs" "$CA/.claude/agents"; cp "$ROOT/tests/fixture/docs/index.md" "$CA/docs/"
+printf -- '---\nname: docs-writer\n---\n\nNever cite line numbers in the docs.\n' > "$CA/.claude/agents/docs-writer.md"
+node "$PLUGIN/scripts/init.mjs" --repo "$CA" --no-install > "$WORK/init-agent.log" 2>&1
+grep -q '"citations": "module"' "$CA/astra-docs.config.json" && ok "a rule in .claude/agents/ sets citations to module" || bad "a rule in .claude/agents/ sets citations to module"
+has init-agent.log '.claude/agents/docs-writer.md says "Never cite line numbers in the docs."' "init quotes the agent file's rule"
 # Every ${CLAUDE_PLUGIN_ROOT}/path a skill or agent names must exist.
 missing=$(grep -rhoE '\$\{CLAUDE_PLUGIN_ROOT\}/[A-Za-z0-9_./-]+' "$PLUGIN/skills" "$PLUGIN/agents" "$PLUGIN/profiles" 2>/dev/null | sort -u | sed 's|^\${CLAUDE_PLUGIN_ROOT}/||; s|[.]$||' | while read -r p; do [ -e "$PLUGIN/$p" ] || echo "$p"; done)
 [ -z "$missing" ] && ok "every plugin path named in skills and agents exists" || bad "plugin paths that do not exist: $missing"
@@ -645,6 +662,52 @@ cp "$ROOT/tests/fixture-product/fixed/docs/product/requirements/plants.md" "$REP
 node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-product-ok.log" 2>&1
 has check-product-ok.log '== product: ok (1 page(s), 1 requirement(s) defined)' "a clean product profile still says it ran"
 cp "$WORK/config.before-product" "$REPO/astra-docs.config.json"; rm -rf "$REPO/docs/product" "$REPO/product"
+
+echo "12. review: escalating a contradiction, answers after the close"
+rm -rf "$REPO/astra-docs/reviews"; G add -A; G commit -qm "before review 12"
+printf '\nRefunds close after 72 hours.\n\nThe worker retries twice.\n' >> "$REPO/docs/reference/config.md"
+n=$(calls); cat > "$WORK/codex-out.json.$((n + 1))" <<'JSON'
+{"summary":"two","pages_reviewed":["docs/reference/config.md"],"findings":[
+ {"page":"docs/reference/config.md","quote":"Refunds close after 72 hours.","kind":"cross-page-contradiction","severity":"blocker","problem":"The errors page says 48 hours.","evidence":"docs/reference/errors.md"},
+ {"page":"docs/reference/config.md","quote":"The worker retries twice.","kind":"not-in-code","severity":"major","problem":"No retry in the worker.","evidence":"internal/"}]}
+JSON
+setcfg review '{"codex":"required"}'
+expect 1 "review 12: a contradiction between pages blocks the gate" RV auto
+S12="$(ls -t "$REPO"/astra-docs/reviews/*.json | head -1)"; R12="${S12%.json}.md"
+fid() { node -e 'const s=JSON.parse(require("fs").readFileSync(process.argv[1]));console.log(s.findings.find(f=>f.quote.includes(process.argv[2])).id)' "$S12" "$1"; }
+C=$(fid "72 hours"); MJ=$(fid "retries twice")
+expect 2 "escalating before the id is on a page is refused" RV respond "$C" escalated --reason "the PM decides between 72 and 48 hours"
+has review.log "add a row that contains $C to the open-points page first" "the refusal says where the id must go"
+printf '\n| # | Point |\n|---|---|\n| 1 | %s: refund window, 72 or 48 hours |\n' "$C" >> "$REPO/docs/reference/errors.md"
+expect 0 "a contradiction between pages can be escalated at once, without a second Codex call" RV respond "$C" escalated --reason "the PM decides between 72 and 48 hours"
+expect 0 "the gate passes with the contradiction escalated" RV gate
+has review.log '1 major or minor finding(s) without a response' "the pass says a major finding is still unanswered"
+sed -i '' '/^The worker retries twice\.$/d' "$REPO/docs/reference/config.md"
+expect 0 "a major finding can be answered after the review closed" RV respond "$MJ" fixed --reason "removed the retry sentence"
+has review.log "$MJ recorded as fixed in" "the answer says where it was recorded"
+has review.log 'the review closed earlier; its result stays' "the answer says the closed result does not change"
+grep -A12 -F "### $MJ" "$R12" | grep -q "^Response: fixed" && ok "the report shows the late answer" || bad "the report shows the late answer"
+setcfg review '{"codex":"off"}'
+
+echo "13. llms counts, sidebar keys, build causes, folder links"
+setcfg review '{"codex":"off"}'; G checkout -q HEAD -- docs/reference/config.md docs/reference/errors.md
+mkdir -p "$REPO/docs/services/a/tests" "$REPO/docs/services/b/tests" "$REPO/$VI/services/a/tests" "$REPO/$VI/services/b/tests"
+printf -- '---\ntitle: Finding - [WITHDRAWN] old idea\nstatus: draft\nupdated: 2026-11-15\nowner: team\n---\n\nSource: `docs/x.md`.\n' > "$REPO/docs/services/a/tests/finding.md"
+printf -- '---\ntitle: B tests\nstatus: draft\nupdated: 2026-11-15\nowner: team\n---\n\nText.\n' > "$REPO/docs/services/b/tests/b.md"
+syncvi services/a/tests/finding.md services/b/tests/b.md
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" > "$WORK/check-13.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "two folders with one name in different parents build in both languages" || { bad "two folders with one name build (exit $code)"; grep -E '^  \[' "$WORK/check-13.log" | head -5; }
+has check-13.log '== llms: ok' "a title with brackets and a body line starting with Source: keep the llms counts right"
+printf '{ "label": "Tests", "key": "same" }\n' > "$REPO/docs/services/a/tests/_category_.json"; cp "$REPO/docs/services/a/tests/_category_.json" "$REPO/docs/services/b/tests/_category_.json"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-review > "$WORK/check-13b.log" 2>&1
+has check-13b.log 'same translation key' "a failed locale build shows its cause"
+rm -f "$REPO/docs/services/a/tests/_category_.json" "$REPO/docs/services/b/tests/_category_.json"
+mkdir -p "$REPO/docs/design-empty"; printf -- '---\ntitle: Inner\nstatus: draft\nupdated: 2026-11-15\nowner: team\n---\n\nText.\n' > "$REPO/docs/design-empty/inner.md"
+printf '\nSee [the folder](../../../design-empty/) and [the services](../../../services/).\n' >> "$REPO/docs/services/b/tests/b.md"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-13c.log" 2>&1
+has check-13c.log '[link-folder] docs/services/b/tests/b.md' "lint reports a link to a folder that has no index page"
+has check-13c.log 'design-empty/' "the problem names the folder"
+rm -rf "$REPO/docs/services" "$REPO/$VI/services" "$REPO/docs/design-empty"
 
 echo
 [ $fail -eq 0 ] && echo "ALL PASS (logs in $WORK)" || echo "FAILED (logs in $WORK)"

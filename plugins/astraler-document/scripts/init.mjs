@@ -23,12 +23,13 @@ const USAGE = `Usage: node init.mjs [--repo <dir>] [--source docs] [--site-dir a
                     [--i18n-source en|vi] [--i18n-missing error|warn] [--i18n-base <git ref>]
                     [--repo-url https://github.com/org/repo/blob/main] [--url https://docs.example.com] [--base-url /]
                     [--exclude "internal/**"]... [--portless-name name] [--citations file-line|module]
-                    [--profiles backend,design,mobile-dev] [--update] [--no-install]
+                    [--profiles backend,design,mobile-dev,product] [--frontmatter-required status,updated,owner]
+                    [--update] [--no-install]
 
 Writes astra-docs.config.json at the repo root (default: the current directory; kept if it exists)
 and copies the Docusaurus site into the site directory. --help prints this and writes nothing.`;
 const VALUE_FLAGS = new Set(['repo', 'source', 'site-dir', 'title', 'tagline', 'i18n-source', 'i18n-missing', 'i18n-base',
-  'repo-url', 'url', 'base-url', 'portless-name', 'citations', 'profiles']);
+  'repo-url', 'url', 'base-url', 'portless-name', 'citations', 'profiles', 'frontmatter-required']);
 
 const args = process.argv.slice(2);
 if (args.includes('--help') || args.includes('-h')) { console.log(USAGE); process.exit(0); }
@@ -76,7 +77,9 @@ function mainBranch() {
 function citationRule() {
   const ban = /\b(never|no|not|don't|do not|without|avoid|forbid\w*|cấm|không|đừng)\b/i;
   const what = /(line numbers?|file:line|file and line|file paths?|path and line|số dòng|file:dòng|đường dẫn file)/i;
-  for (const name of ['CLAUDE.md', 'AGENTS.md', '.claude/CLAUDE.md']) {
+  let agents = [];
+  try { agents = fs.readdirSync(path.join(repo, '.claude/agents')).filter((f) => f.endsWith('.md')).sort().map((f) => `.claude/agents/${f}`); } catch { /* none */ }
+  for (const name of ['CLAUDE.md', 'AGENTS.md', '.claude/CLAUDE.md', ...agents]) {
     let text;
     try { text = fs.readFileSync(path.join(repo, name), 'utf8'); } catch { continue; }
     const line = text.split('\n').find((l) => ban.test(l) && what.test(l));
@@ -85,6 +88,7 @@ function citationRule() {
       return 'module';
     }
   }
+  console.log(`note    citations: "${DEFAULTS.citations}" (no rule against file paths or line numbers in CLAUDE.md, AGENTS.md, .claude/CLAUDE.md, .claude/agents/); pass --citations module if the repo has one elsewhere`);
   return DEFAULTS.citations;
 }
 
@@ -96,6 +100,24 @@ const profiles = opt.profiles ? opt.profiles.split(',').map((s) => s.trim()).fil
     for (const n of unknown) console.error(`unknown profile "${n}"; available: ${available.join(', ')}`);
     process.exit(1);
   }
+}
+
+// The keys every page must have. When most existing pages lack the default keys, say which keys they do use.
+function frontmatterNote() {
+  const dir = path.resolve(repo, opt.source || DEFAULTS.source);
+  let files = [];
+  try { files = fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => /\.mdx?$/.test(f)); } catch { return DEFAULTS.frontmatter; }
+  if (!files.length) return DEFAULTS.frontmatter;
+  const keys = new Map();
+  for (const f of files) {
+    const m = /^---\n([\s\S]*?)\n---/.exec(fs.readFileSync(path.join(dir, f), 'utf8'));
+    for (const k of new Set([...(m ? m[1] : '').matchAll(/^([A-Za-z_][\w-]*):/gm)].map((x) => x[1]))) keys.set(k, (keys.get(k) || 0) + 1);
+  }
+  const req = DEFAULTS.frontmatter.required;
+  if (req.every((k) => (keys.get(k) || 0) * 2 >= files.length)) return DEFAULTS.frontmatter;
+  const used = [...keys].filter(([k]) => !req.includes(k)).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => `${k} (${n})`).join(', ');
+  console.log(`note    frontmatter.required is ${req.join(', ')}, and of ${files.length} page(s) ${req.map((k, i) => `${keys.get(k) || 0}${i ? ` ${k}` : ` have ${k}`}`).join(', ')}. Keys the pages use: ${used || 'none'}. Every page without a required key fails doc-check; set the keys with --frontmatter-required or in ${CONFIG_NAME}.`);
+  return DEFAULTS.frontmatter;
 }
 
 let cfg;
@@ -117,7 +139,7 @@ if (fs.existsSync(configFile)) {
     exclude: opt.exclude,
     allowExcludedLinkPrefixes: [],
     portlessName: opt['portless-name'] || `${slug(name)}-docs`,
-    frontmatter: DEFAULTS.frontmatter,
+    frontmatter: opt['frontmatter-required'] ? { required: opt['frontmatter-required'].split(',').map((k) => k.trim()).filter(Boolean) } : frontmatterNote(),
     rowIdPattern: DEFAULTS.rowIdPattern,
     citations: opt.citations || citationRule(),
     // A profile with settings starts as an entry to fill in (profile.json "entry"), not a bare name.

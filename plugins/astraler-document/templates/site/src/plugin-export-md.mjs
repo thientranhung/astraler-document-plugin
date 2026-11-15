@@ -95,7 +95,7 @@ export default function exportMarkdown(context, { cfg, isExcluded }) {
       if (context.siteConfig.tagline) index.push(`> ${oneLine(context.siteConfig.tagline)}`, '');
       for (const g of ordered) {
         index.push(`## ${g.label}`, '');
-        for (const d of g.docs) index.push(`- [${d.title}](${mdUrl(d)})${d.description ? `: ${oneLine(d.description)}` : ''}`);
+        for (const d of g.docs) index.push(`- [${String(d.title).replace(/[[\]\\]/g, '\\$&')}](${mdUrl(d)})${d.description ? `: ${oneLine(d.description)}` : ''}`);
         index.push('');
       }
       fs.writeFileSync(path.join(outDir, 'llms.txt'), `${index.join('\n').trim()}\n`);

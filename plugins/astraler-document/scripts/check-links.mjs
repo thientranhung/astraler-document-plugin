@@ -90,7 +90,8 @@ export function checkLlms(cfg, expectedPages) {
     if (index === null) add('llms.txt', 'was not built');
     if (full === null) add('llms-full.txt', 'was not built');
     if (index !== null) {
-      const urls = [...index.matchAll(/^- \[[^\]]*\]\(([^)\s]+)\)/gm)].map((m) => m[1]);
+      // Titles may hold brackets; the exporter escapes them (\[ \]).
+      const urls = [...index.matchAll(/^- \[(?:\\.|[^\\\]])*\]\(([^)\s]+)\)/gm)].map((m) => m[1]);
       for (const u of urls) {
         const file = u.startsWith(site) ? path.join(cfg.siteDirAbs, 'build', decodeURIComponent(u.slice(site.length))) : null;
         if (!file || !fs.existsSync(file)) add('llms.txt', `lists ${u}, which is not a file in the build`);
@@ -99,7 +100,8 @@ export function checkLlms(cfg, expectedPages) {
       if (urls.length !== expectedPages) add('llms.txt', `lists ${urls.length} page(s), the site publishes ${expectedPages}`);
     }
     if (full !== null) {
-      const n = (full.match(/^Source: \S+$/gm) || []).length;
+      // Count the page headers the exporter writes (a title, then "Source: <page URL>"), not any body line that starts with "Source:".
+      const n = [...full.matchAll(/(?:^|\n\n---\n\n)# [^\n]*\n\nSource: (\S+)\n/g)].filter((m) => m[1].startsWith(site)).length;
       if (n !== expectedPages) add('llms-full.txt', `holds ${n} page(s), the site publishes ${expectedPages}`);
     }
   }

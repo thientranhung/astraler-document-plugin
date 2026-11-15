@@ -74,7 +74,8 @@ if (!opt['no-build']) {
   for (const b of blocks) {
     const m = /^\[(WARNING|ERROR)\]\s*([\s\S]*)$/.exec(b.trim());
     if (!m) continue;
-    const text = m[2].split('\n').map((l) => l.trim()).filter((l) => l && !/^\(node:\d+\)|^\(Use `node /.test(l)).slice(0, 8).join(' | ');
+    // Stack frames are dropped so the cause ("[cause]: Error: ...") stays in view.
+    const text = m[2].split('\n').map((l) => l.trim()).filter((l) => l && !/^\(node:\d+\)|^\(Use `node |^at |^\}$/.test(l)).slice(0, 12).join(' | ');
     problems.push({ rule: m[1] === 'ERROR' ? 'build-error' : 'build-warning', file: cfg.siteDir, line: 0, message: text });
   }
   built = r.status === 0;

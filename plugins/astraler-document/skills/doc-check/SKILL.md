@@ -36,6 +36,7 @@ Each step prints a `== <step>: ok` or `== <step>: N problem(s)` line; each role 
 | `duplicate-id` | The same `{#id}` twice on a page | Rename the newer one; update links to it |
 | `link-excluded` | Link to a docs page the site does not publish | Point the link at a published page or remove it. If the excluded part is meant to be linked, add its prefix to `allowExcludedLinkPrefixes`; the link then goes to the repository |
 | `link-missing` | Relative link to a file that does not exist | Correct the path |
+| `link-folder` | Relative link to a folder that has no index page; the folder exists on disk, but the site has no page at that address | Link to a page inside the folder, or give the folder an `index.md` |
 | `build-error`, `build-warning` | Docusaurus failed or warned | Read the message; it names the source file |
 | `broken-link` | A link or `#anchor` in the built HTML has no target | Fix the link in the source page. For a renamed heading, restore its old `{#id}`. For a moved page, add a redirect to `redirects.json` in the site directory |
 | `no-home` | No page is served at the site root | Give the index page `slug: /` |

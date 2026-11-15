@@ -6,6 +6,8 @@
 //   duplicate-id       the same {#id} pinned twice on one page
 //   link-excluded      link to a docs page the site does not publish (outside allowed prefixes)
 //   link-missing       relative link whose target file does not exist (in the page's own language)
+//   link-folder        relative link to a folder of the docs that has no index page: the folder exists on
+//                      disk but the site has no page at that address
 //   translation-link   a Vietnamese page links to the site by full URL without /vi/, so the reader
 //                      lands on the English page
 // Both language folders are linted; a problem is reported on the file it is in.
@@ -78,6 +80,12 @@ export function lint(cfg, isExcluded) {
         } else if (!fs.existsSync(c.local || c.abs) && !fs.existsSync(c.abs)) {
           // (a target that exists only in the other language is a missing translation, reported by i18n.mjs)
           add('link-missing', l.n, `link to ${url} points at a file that does not exist`);
+        } else {
+          const dir = [c.local, c.abs].find((p) => p && fs.existsSync(p));
+          if (dir && fs.statSync(dir).isDirectory() && dir.startsWith(cfg.sourceDir)
+            && !['index.md', 'index.mdx', 'README.md', 'README.mdx'].some((f) => fs.existsSync(path.join(dir, f)))) {
+            add('link-folder', l.n, `link to ${url} points at a folder with no index page, so the site has no page there; link to a page in it, or give it an index.md`);
+          }
         }
       }
     }

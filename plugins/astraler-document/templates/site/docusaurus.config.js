@@ -52,6 +52,20 @@ const config = {
           path: path.relative(SITE, cfg.sourceDir) || '.',
           routeBasePath: '/',
           sidebarPath: './sidebars.js',
+          // Folders with the same name under different parents (services/a/tests, services/b/tests) would share
+          // one translation key and break the Vietnamese build; give each such category a key from its path.
+          async sidebarItemsGenerator({ defaultSidebarItemsGenerator, ...args }) {
+            const items = await defaultSidebarItemsGenerator(args);
+            const count = new Map();
+            const tally = (list) => { for (const it of list) if (it.type === 'category') { count.set(it.label, (count.get(it.label) || 0) + 1); tally(it.items || []); } };
+            tally(items);
+            const keyed = (list, parents) => list.map((it) => (it.type !== 'category' ? it : {
+              ...it,
+              ...(it.key || count.get(it.label) < 2 ? {} : { key: [...parents, it.label].join('/') }),
+              items: keyed(it.items || [], [...parents, it.label]),
+            }));
+            return keyed(items, []);
+          },
           exclude: cfg.excludeAll,
           beforeDefaultRemarkPlugins: [[remarkRepoLinks, { cfg, isExcluded }]],
           rehypePlugins: [[rehypeRowIds, { pattern: cfg.rowIdPattern, numbered: cfg.numberedRowIds }]],

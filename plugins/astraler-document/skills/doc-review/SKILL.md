@@ -51,10 +51,19 @@ Each Codex call uses the ChatGPT quota of whoever is logged in to the `codex` CL
 
 5. See what is left. `review.mjs respond` prints the next step, and `review.mjs gate` evaluates the review without calling Codex: use it whenever another call is not wanted or no round remains. When answers wait for another look and a round remains, run `review.mjs auto` again; that is one more Codex call. Codex looks again at the pages whose blockers were answered, and this repeats until the gate passes or `maxRounds` is used up. A blocker marked fixed passes if Codex does not raise it again. A rejected blocker passes only if Codex, looking again without seeing the rejection, does not raise it again.
 
-6. If Codex raises a rejected blocker a second time, or a blocker is still disputed after the last round, the two models disagree and a person decides. Add a row to the open-points page that contains the finding id, both positions and the evidence for each, then:
+6. Some findings need a person. Add a row to the open-points page that contains the finding id, both positions and the evidence for each, then:
    `review.mjs respond <id> escalated --reason "..."`
 
-   The gate then passes and its result line names the escalation. Tell the user which points wait for them.
+   That is allowed:
+   - at once, for a contradiction between two pages or sources (`cross-page-contradiction`): the writer may not pick a side, the owner decides;
+   - at once, for a major or minor finding, and for any finding of a review that has closed;
+   - for another blocker, only when Codex raises a rejected blocker a second time, or the blocker is still disputed after the last round.
+
+   An escalation that may happen at once is refused until the id is on a published page. The gate then passes and its result line names the escalation. Tell the user which points wait for them.
+
+   A review passes when no blocker is left. Major and minor findings do not block it; the pass line counts the ones still without a response. Answer them, also after the close: the answer is written into the review's report, and the result of the closed review stays as it was.
+
+Old pages that were never reviewed tend to yield new findings each time Codex reads them again. For such pages, review each page once, settle its blockers, answer or escalate its major findings, and move on; do not rerun Codex on the same page in search of a clean result.
 
 ## What the script enforces
 
