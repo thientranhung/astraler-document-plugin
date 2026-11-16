@@ -384,7 +384,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   let pages = [];
   if (pagesAt !== -1) {
     const end = argv.findIndex((a, i) => i > pagesAt && a.startsWith('--'));
-    pages = argv.splice(pagesAt, (end === -1 ? argv.length : end) - pagesAt).slice(1);
+    // Pages may also come as one quoted list ("a.md b.md") or comma-separated.
+    pages = argv.splice(pagesAt, (end === -1 ? argv.length : end) - pagesAt).slice(1).flatMap((a) => a.split(/[\s,]+/)).filter(Boolean);
   }
   const opt = parseArgs(argv, ['json', 'all', 'no-codex']);
   const cmd = opt._[0] || 'auto';
@@ -397,7 +398,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const published = publishedPages(cfg, excludeMatcher(cfg), cfg.originalDir);
       const want = opt.all ? published : pages.map((p) => toPosix(p).replace(new RegExp(`^(\\./)?${cfg.originalRel}/`), ''));
       const unknown = want.filter((p) => !published.includes(p));
-      if (!want.length || unknown.length) throw new Stop(2, unknown.length ? `not published pages under ${cfg.originalRel}/: ${unknown.join(', ')}` : 'give --pages <page>... or --all');
+      const why = (p) => {
+        const abs = path.join(cfg.originalDir, p);
+        if (!fs.existsSync(abs)) return fs.existsSync(path.resolve(p)) ? `give it as a path under ${cfg.originalRel}/` : 'no such file';
+        if (excludeMatcher(cfg)(p)) return 'excluded from the site (exclude)';
+        if (!/\.mdx?$/.test(p)) return 'not a Markdown page';
+        return 'not a published page';
+      };
+      if (!want.length || unknown.length) throw new Stop(2, unknown.length ? `${unknown.length} of ${want.length} page(s) are not published pages under ${cfg.originalRel}/:\n${unknown.map((p) => `  ${p}: ${why(p)}`).join('\n')}` : 'give --pages <page>... or --all');
       if (loadStates(cfg).some((s) => !s.closed)) throw new Stop(2, 'a review is still open; finish it (review.mjs status) before starting another');
       if (cfg.review.codex === 'off') throw new Stop(2, 'review.codex is "off" in astra-docs.config.json');
       result = start(cfg, want);

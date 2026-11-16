@@ -12,6 +12,14 @@
 - Portal: a check that the design system uses only declared design tokens, once a project has tokens (no format chosen yet).
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
 
+## 0.10.1 (2026-11-16)
+
+Fixes from a large backend repo on 0.10.0.
+
+- Translation problems (`translation-missing`, `translation-stale` and the rest of `translation-*`) no longer hold back the Codex review in doc-check. The originals are reviewed first; translating after the review means translating once. The check still fails until the translations are done.
+- `review.mjs run --pages` accepts a quoted or comma-separated list as well as separate arguments. When it refuses pages, it names each one with the reason (no such file, excluded from the site, not a Markdown page) instead of one joined list.
+- `stale-vs-decision` is quieter: the index of a decision folder (`README.md`, `index.md`) is not a decision, and a decision is dated only by its `date` frontmatter or a `Date:` line. Its `updated` date says when the record was edited, so amending an ADR no longer flags every page that links to it.
+
 ## 0.10.0 (2026-11-16)
 
 For backend and dashboard projects, from reader tests on a real one.

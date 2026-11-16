@@ -137,7 +137,8 @@ if (cfg.review.codex !== 'off') {
     // With "required", skipping the review cannot count as a clean check.
     if (cfg.review.codex === 'required' && !all.length) section('review', [{ rule: 'review-required', file: path.basename(cfg.configFile), line: 0, message: 'review.codex is "required" and the review was skipped with --no-review; run the check without the flag' }]);
   }
-  else if (all.length) review = 'not run, the checks above have to pass first';
+  // Translations do not block the review of the originals: translating after the review means translating once.
+  else if (all.some((p) => !p.rule.startsWith('translation-'))) review = 'not run, the checks above have to pass first';
   else {
     const script = path.join(path.dirname(fileURLToPath(import.meta.url)), 'review.mjs');
     const r = spawnSync(process.execPath, [script, 'auto', '--config', cfg.configFile, '--json', ...(opt['no-codex'] ? ['--no-codex'] : [])], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });

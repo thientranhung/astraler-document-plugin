@@ -2,8 +2,9 @@
 //   stale-vs-decision   a page links to a decision record (an ADR) dated after the page was last
 //                       reviewed: the decision may have changed what the page says
 // Decision pages: freshness.decisions (globs in the docs folder; default **/adr/** and **/decisions/**).
-// A decision's date: its frontmatter "date", else a "Date: YYYY-MM-DD" line in its body, else a key of
-// freshness.dateKeys. A page's review date: the first of freshness.dateKeys it has (default last-reviewed,
+// A decision's date: its frontmatter "date", else a "Date: YYYY-MM-DD" line in its body. A record with
+// neither is not compared (its updated date says when it was edited, not when it was decided). The
+// index of a decision folder (README.md, index.md) is not a decision. A page's review date: the first of freshness.dateKeys it has (default last-reviewed,
 // then updated). Pages whose status says they are history (superseded, deprecated, archived) are skipped,
 // as are decision pages themselves. Only the original language is read; a translation follows it.
 import fs from 'node:fs';
@@ -21,8 +22,7 @@ function decisionDate(text, dateKeys) {
     const m = !l.code && /^\s*[-*]?\s*\**(?:date|ngày)\**\s*:?\**\s*:?\s*(\d{4}-\d{2}-\d{2})/i.exec(l.raw);
     if (m) return m[1];
   }
-  // Last: when the record was edited, for a decision that states no date of its own.
-  for (const k of dateKeys) if (DATE.test(frontmatter[k] || '')) return frontmatter[k].slice(0, 10);
+  // No fallback to the review date: amending a record does not make the decision newer.
   return null;
 }
 
@@ -51,7 +51,7 @@ export function checkFreshness(cfg, isExcluded) {
       if (l.code) continue;
       for (const m of l.prose.matchAll(/(?<!!)\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) {
         const c = classifyLink(cfg, isExcluded, file, m[1]);
-        if (c.kind !== 'inside' || !isDecision(c.docPath)) continue;
+        if (c.kind !== 'inside' || !isDecision(c.docPath) || /(^|\/)(README|index)\.mdx?$/i.test(c.docPath)) continue;
         const target = [c.local, c.abs].find((p) => p && fs.existsSync(p) && fs.statSync(p).isFile());
         const d = target && dateOf(target);
         if (d && d > reviewed && !newer.has(c.docPath)) newer.set(c.docPath, { d, line: l.n });

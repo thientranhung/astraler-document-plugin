@@ -347,10 +347,11 @@ has check-noreview.log 'review: not run (--no-review)' "--no-review skips the ca
 echo "7. review gate: rejection that stands, late blocker, required with --no-review"
 setcfg review '{"codex":"required"}'
 n=$(calls)
-node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build > "$WORK/check-stale.log" 2>&1
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-codex > "$WORK/check-stale.log" 2>&1
 has check-stale.log '[translation-stale]' "an edited original makes its translation stale"
-has check-stale.log 'review: not run, the checks above have to pass first' "a bilingual failure stops the review"
-[ "$(calls)" = "$n" ] && ok "no codex call while the bilingual check fails" || bad "no codex call while the bilingual check fails (got $(calls))"
+hasnt check-stale.log 'review: not run, the checks above have to pass first' "a stale translation does not hold back the review of the originals"
+has check-stale.log '[review-pending]' "the review goes on (here without a call, so it is pending)"
+[ "$(calls)" = "$n" ] && ok "no codex call with --no-codex" || bad "no codex call with --no-codex (got $(calls))"
 syncvi explanation/refunds.md explanation/order-lifecycle.md
 node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-required-noreview.log" 2>&1; code=$?
 [ $code -eq 1 ] && ok "required with --no-review: exit 1" || bad "required with --no-review: exit 1 (got $code)"
@@ -860,12 +861,16 @@ printf -- '---\ntitle: Import\nstatus: current\nupdated: 2026-11-01\nowner: team
 printf -- '---\ntitle: Old import\nstatus: superseded\nupdated: 2026-10-01\nowner: team\n---\n\nSee [ADR 7](../adr/0007-one-import.md).\n' > "$REPO/docs/ops/old-import.md"
 printf -- '---\ntitle: Fresh\nstatus: current\nlast-reviewed: 2026-11-15\nupdated: 2026-01-01\nowner: team\n---\n\nSee [ADR 7](../adr/0007-one-import.md).\n' > "$REPO/docs/ops/fresh.md"
 printf -- '---\ntitle: Import failed\ntype: runbook\nstatus: current\nupdated: 2026-11-15\nowner: team\n---\n\n## Symptom {#symptom}\n\nAlert.\n\n## Check {#check}\n\n1. Look at the last run.\n\n## Fix {#fix}\n\n1. Rerun.\n' > "$REPO/docs/ops/runbook-import.md"
-syncvi adr/0007-one-import.md adr/0008-raw-rows.md ops/import.md ops/old-import.md ops/fresh.md ops/runbook-import.md
+printf -- '---\ntitle: Decisions\nstatus: current\nupdated: 2026-11-16\nowner: team\n---\n\n- **Date:** 2026-11-16\n\nThe list of decisions.\n' > "$REPO/docs/adr/README.md"
+printf -- '---\ntitle: ADR 9, amended\nstatus: accepted\nupdated: 2026-11-16\nowner: team\n---\n\nNo date of its own.\n' > "$REPO/docs/adr/0009-amended.md"
+printf -- '---\ntitle: Index user\nstatus: current\nupdated: 2026-11-01\nowner: team\n---\n\nSee [the decisions](../adr/README.md) and [ADR 9](../adr/0009-amended.md).\n' > "$REPO/docs/ops/index-user.md"
+syncvi adr/0007-one-import.md adr/0008-raw-rows.md adr/README.md adr/0009-amended.md ops/import.md ops/old-import.md ops/fresh.md ops/runbook-import.md ops/index-user.md
 node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-16.log" 2>&1
 has check-16.log 'warning: [stale-vs-decision] docs/ops/import.md:8  updated is 2026-11-01, older than adr/0007-one-import.md (2026-11-10)' "a page reviewed before a decision it links to is warned about"
 has check-16.log 'older than adr/0008-raw-rows.md (2026-11-12)' "a decision dated by a Date: line in its body counts"
 hasnt check-16.log 'docs/ops/old-import.md' "a superseded page is not warned about"
 hasnt check-16.log 'docs/ops/fresh.md' "last-reviewed wins over updated, and a page reviewed after the decision passes"
+hasnt check-16.log 'docs/ops/index-user.md' "the index of the decision folder, and a decision with no date of its own, are not compared"
 has check-16.log '[runbook-sections] docs/ops/runbook-import.md:1  a runbook needs the sections {#escalate}' "a runbook without the escalate section fails"
 hasnt check-16.log '[runbook-sections] astra-docs/i18n' "the runbook rule reads the original only"
 printf '\n## When to call someone {#escalate}\n\nThe data team.\n' >> "$REPO/docs/ops/runbook-import.md"; syncvi ops/runbook-import.md
@@ -875,6 +880,28 @@ setcfg freshness '{"enabled":false}'
 node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-16c.log" 2>&1
 hasnt check-16c.log 'stale-vs-decision' "freshness can be turned off"
 rm -rf "$REPO/docs/adr" "$REPO/docs/ops" "$REPO/$VI/adr" "$REPO/$VI/ops"
+
+echo "17. review page lists, translations do not block the review"
+setcfg review '{"codex":"optional"}'
+closeall() { for f in "$REPO"/astra-docs/reviews/*.json; do [ -f "$f" ] && node -e 'const fs=require("fs"),f=process.argv[1],s=JSON.parse(fs.readFileSync(f));s.closed=true;fs.writeFileSync(f,JSON.stringify(s))' "$f"; done; }
+closeall
+n=$(calls); echo '{"summary":"ok","pages_reviewed":[],"findings":[]}' > "$WORK/codex-out.json.$((n + 1))"
+RV run --pages "reference/errors.md reference/api.md" > "$WORK/review-17a.log" 2>&1
+has review-17a.log 'Calling Codex on 2 page(s)' "a quoted list of pages is split into pages"
+closeall
+RV run --pages reference/errors.md reference/nope.md internal/notes.md > "$WORK/review-17b.log" 2>&1
+has review-17b.log '2 of 3 page(s) are not published pages under docs/:' "the refusal counts the pages it refuses"
+has review-17b.log '  reference/nope.md: no such file' "and names each page with its reason"
+has review-17b.log '  internal/notes.md: excluded from the site (exclude)' "an excluded page says so"
+closeall
+rm -rf "$REPO/astra-docs/build"
+mkdir -p "$REPO/docs/ops"; printf -- '---\ntitle: New page\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\nA new page without a translation yet.\n' > "$REPO/docs/ops/new.md"
+n=$(calls); echo '{"summary":"ok","pages_reviewed":[],"findings":[]}' > "$WORK/codex-out.json.$((n + 1))"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build > "$WORK/check-17.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "a missing translation still fails the check" || bad "a missing translation still fails the check (exit $code)"
+has check-17.log '[translation-missing]' "and is reported"
+hasnt check-17.log 'not run, the checks above have to pass first' "a translation problem does not hold back the review of the originals"
+rm -rf "$REPO/docs/ops"; setcfg review '{"codex":"off"}'
 
 echo
 [ $fail -eq 0 ] && echo "ALL PASS (logs in $WORK)" || echo "FAILED (logs in $WORK)"

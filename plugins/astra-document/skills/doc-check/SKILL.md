@@ -87,7 +87,7 @@ A translation is stale when the original's body, `title`, `sidebar_label` or `de
 
 ## The review step
 
-When lint, build, links and drift are all clean and `review.codex` in the config is not `off`, the check ends by sending changed pages to Codex (the doc-review skill). This uses the ChatGPT quota of the logged-in account. Pages that were already reviewed in their current form are not sent again.
+When lint, build, links and drift are all clean and `review.codex` in the config is not `off`, the check ends by sending changed pages to Codex (the doc-review skill). Translation problems (`translation-*`) do not hold the review back: the originals are reviewed first, and translating after the review means translating once. The check still fails until the translations are done. This uses the ChatGPT quota of the logged-in account. Pages that were already reviewed in their current form are not sent again.
 
 The last line always says what happened to the review: `passed`, `off`, `not run`, or `NOT REVIEWED` with the reason when Codex is missing and the setting is `optional`. With `required` and no Codex the check exits 2, and with `required` and `--no-review` it reports `review-required` and exits 1.
 
