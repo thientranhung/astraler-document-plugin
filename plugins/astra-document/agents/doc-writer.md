@@ -40,6 +40,14 @@ Pages
 - Text in angle brackets goes in a code span: `` `<service>` ``. Outside a code span it is read as HTML and vanishes from the page.
 - Link to other pages by relative file path (`../reference/api.md#orders`). Links to files outside the docs directory are fine: the site turns them into repository links.
 
+Formatting carries meaning, so a reader can pick out what to click, what a word means and who acts. Use it only for these, the same way on every page, unless the repo's rules say otherwise:
+- UI labels as the app shows them (buttons, tabs, menu items, column names, screen names) in bold: press **Approve**, open the **Payouts** tab.
+- Project terms from the glossary in italic, linked to their entry on the first use on each page: a *[settlement batch](../reference/glossary.md#settlement-batch)*. Later uses on the page are plain italic. With `terms` in the config, doc-check warns about a term or code used with no link to its definition (`term-unlinked`).
+- Actors (roles and systems) written one way every time, as the PRD or the glossary names them, linked on first use on each page to where they are defined.
+- Code, commands, env vars, paths, table, column and field names, and values in code spans: `PAYOUT_LIMIT`, `orders.status`.
+- Warnings, preconditions and side effects in an admonition (`:::caution`, `:::note`, `:::warning`), not inside a paragraph.
+- Nothing else is bold: not for emphasis, not as a label at the start of a paragraph or list item.
+
 Two languages
 - Every page exists in English and in Vietnamese. English files are in the docs folder; Vietnamese files mirror them at the same relative path under `<siteDir>/i18n/vi/docusaurus-plugin-content-docs/current/`. `i18n.source` names the original.
 - Write or change the original first. Translate it in the same turn, then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/i18n.mjs" stamp <page>` so the translation's frontmatter carries the hash of the original it was made from. Stamp only what you have just brought up to date.

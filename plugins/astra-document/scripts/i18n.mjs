@@ -3,6 +3,8 @@
 // which one is the original, and the other is its translation.
 //
 //   node i18n.mjs status                    list what the checks find (what doc-check runs)
+//   node i18n.mjs coverage [--pages <globs>] pages that need a translation (missing or stale), reading-path
+//                                           pages first, and the count per sidebar group
 //   node i18n.mjs stamp <page>... | --all   write source_sha256 into the translation's frontmatter,
 //                                           after the translation has been brought up to date
 //   common: [--repo <dir>] [--config <file>] [--json]
@@ -35,7 +37,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { loadConfig, classifyLink } from '../templates/site/src/site-config.mjs';
 import { changedPages, git } from './review.mjs';
-import { excludeMatcher, parseArgs, parsePage, publishedPages, toPosix } from './lib/util.mjs';
+import { excludeMatcher, makeMatcher, parseArgs, parsePage, publishedPages, toPosix } from './lib/util.mjs';
 
 const bodyOf = (text) => text.replace(/\r\n/g, '\n').replace(/^---\n[\s\S]*?\n---\n*/, '').trim();
 // What a translation is a translation of: the body and the frontmatter a reader sees.
@@ -66,6 +68,17 @@ function makeSlugger(cfg) {
   }
 }
 
+// The text of a heading as the build renders it, which is what its id is made from: link text without
+// the URL, emphasis markers dropped, code spans kept as written (an underscore in `review_run` stays,
+// as it does in Docusaurus; only an underscore that marks emphasis goes).
+export function headingText(raw) {
+  return raw.split(/(`+[^`]*`+)/).map((part, i) => {
+    if (i % 2) return part.replace(/^`+|`+$/g, '');
+    return part.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*/g, '')
+      .replace(/(^|[^\p{L}\p{N}])_+(?=\S)/gu, '$1').replace(/(\S)_+(?=[^\p{L}\p{N}]|$)/gu, '$1');
+  }).join('').trim();
+}
+
 // Headings of a page in order, each with the id the build will give it.
 export function headingsOf(cfg, file) {
   const slugger = makeSlugger(cfg);
@@ -75,7 +88,7 @@ export function headingsOf(cfg, file) {
     const h = /^(#{1,6})\s+(.*?)\s*$/.exec(l.raw);
     if (!h) continue;
     const pin = /\s*\{#([\w-]+)\}$/.exec(h[2]);
-    const text = (pin ? h[2].slice(0, pin.index) : h[2]).replace(/`([^`]*)`/g, '$1').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_]/g, '').trim();
+    const text = headingText(pin ? h[2].slice(0, pin.index) : h[2]);
     out.push({ level: h[1].length, text, pinned: Boolean(pin), id: pin ? pin[1] : slugger.slug(text), line: l.n });
   }
   return out;
@@ -180,6 +193,60 @@ export function checkI18n(cfg, isExcluded) {
   };
 }
 
+// Translation coverage, for choosing what to translate first. Groups are the top folders of the docs (the
+// sidebar groups; label from _category_.json when it has one), pages at the root are "(top level)". A page
+// is on the reading path when the home page (slug: /, or a root index or README) links to it from its
+// "Read by role" section, or from anywhere on the page when it has no such section.
+// state: "missing" (no translation) or "stale" (the original changed since the translation was stamped).
+export function coverage(cfg, isExcluded, r = checkI18n(cfg, isExcluded)) {
+  const dir = cfg.originalDir;
+  const originals = publishedPages(cfg, isExcluded, dir);
+  const strip = (f) => f.replace(`${cfg.translationRel}/`, '');
+  const state = new Map();
+  for (const p of [...r.problems, ...r.warnings]) {
+    if (p.rule === 'translation-missing') state.set(strip(p.file), 'missing');
+    else if (p.rule === 'translation-stale' && !state.has(strip(p.file))) state.set(strip(p.file), 'stale');
+  }
+  const reading = [];
+  for (const rel of originals) {
+    const file = path.join(dir, rel);
+    const { frontmatter, body } = parsePage(fs.readFileSync(file, 'utf8'));
+    if (!(frontmatter.slug === '/' || (frontmatter.slug === undefined && /^(index|README)\.mdx?$/i.test(rel)))) continue;
+    // The "Read by role" section when the home page has one (its other links, such as open points, are not
+    // reading paths), else the whole page.
+    const at = body.findIndex((l) => !l.code && /^#{2,3}\s.*\{#read-by-role\}\s*$/.test(l.raw));
+    let lines = body;
+    if (at >= 0) {
+      const level = /^(#+)/.exec(body[at].raw)[1].length;
+      const end = body.findIndex((l, i) => i > at && !l.code && new RegExp(`^#{1,${level}}\\s`).test(l.raw));
+      lines = body.slice(at, end < 0 ? undefined : end);
+    }
+    for (const l of lines) {
+      if (l.code) continue;
+      for (const m of l.prose.matchAll(/(?<!!)\[[^\]]*\]\(\s*<?([^)\s>]+)/g)) {
+        const c = classifyLink(cfg, isExcluded, file, m[1]);
+        if (c.kind === 'inside' && !reading.includes(c.docPath)) reading.push(c.docPath);
+      }
+    }
+  }
+  const groupOf = (rel) => (rel.includes('/') ? rel.split('/')[0] : '');
+  const meta = (g) => {
+    if (!g) return { label: '(top level)', position: -Infinity };
+    try { const c = JSON.parse(fs.readFileSync(path.join(dir, g, '_category_.json'), 'utf8')); return { label: c.label || g, position: c.position ?? Infinity }; } catch { return { label: g, position: Infinity }; }
+  };
+  const groups = new Map();
+  for (const rel of originals) {
+    const g = groupOf(rel);
+    if (!groups.has(g)) groups.set(g, { ...meta(g), folder: g, total: 0, translated: 0 });
+    const x = groups.get(g);
+    x.total++;
+    if (state.get(rel) !== 'missing') x.translated++;
+  }
+  const pages = originals.filter((p) => state.has(p)).map((page) => ({ page, state: state.get(page), group: meta(groupOf(page)).label, readingPath: reading.includes(page) }));
+  pages.sort((a, b) => (b.readingPath - a.readingPath) || (a.readingPath ? reading.indexOf(a.page) - reading.indexOf(b.page) : a.page.localeCompare(b.page)));
+  return { groups: [...groups.values()].sort((a, b) => a.position - b.position || a.folder.localeCompare(b.folder)), pages };
+}
+
 // Writes the original's hash into the translation. Returns the pages it stamped.
 export function stamp(cfg, pages) {
   const done = [];
@@ -210,6 +277,18 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const pages = opt.all ? both : opt._.slice(1).map((p) => toPosix(p).replace(strip, ''));
     if (!pages.length) { console.error('usage: i18n.mjs stamp <page>... | --all'); process.exit(2); }
     try { for (const p of stamp(cfg, pages)) console.log(`stamped ${cfg.translationRel}/${p}`); } catch (e) { console.error(e.message); process.exit(2); }
+    process.exit(0);
+  }
+  if (cmd === 'coverage') {
+    const c = coverage(cfg, isExcluded);
+    const pick = opt.pages ? makeMatcher(String(opt.pages).split(/[\s,]+/).filter(Boolean)) : () => true;
+    const pages = c.pages.filter((p) => pick(p.page));
+    if (opt.json) console.log(JSON.stringify({ groups: c.groups, pages }, null, 2));
+    else {
+      console.log(`coverage by group: ${c.groups.map((g) => `${g.label} ${g.translated}/${g.total}`).join(', ')}`);
+      for (const p of pages) console.log(`${p.page}  ${p.state}${p.readingPath ? '  reading path' : ''}`);
+      console.log(`\n${pages.length} page(s) need a translation${opt.pages ? ` in ${opt.pages}` : ''}`);
+    }
     process.exit(0);
   }
   const r = checkI18n(cfg, isExcluded);

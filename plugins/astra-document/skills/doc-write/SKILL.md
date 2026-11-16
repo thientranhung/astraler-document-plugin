@@ -38,6 +38,15 @@ Writes pages from the sources of truth, in the order a reader needs them. What t
 
 11. If the config has `docsVersion`, doc-check warns `version-not-bumped` once pages changed since the last stamp. When the batch is ready to hand over, propose the new version to the user: major when an id or slug that others link to was changed or removed, minor when pages or requirements were added, patch for wording only. The repo's rules and the company standard on versions win over this default. After the user agrees, set `docsVersion`, add an entry to the file in `docsChangelog` when it is set, then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/version.mjs" stamp`. Stamp last: after doc-check is clean and the review is settled, since review fixes change pages. The stamp refuses changed pages under the version already stamped. If that version has not been handed over to anyone yet, ask the user, then re-stamp it with `stamp --amend` instead of bumping.
 
+## Translate a batch
+
+When asked to translate a folder or a set of pages (`translate guides/**`, "translate the reading paths"):
+
+1. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/i18n.mjs" coverage --pages "<globs>" --json` from the target repo. It lists the pages that need a translation, `missing` or `stale`, reading-path pages first. With no globs given, take the reading-path pages.
+2. Tell the user how many pages that is and that each is one doc-writer hand-off. For more than five pages, wait for a yes before starting; offer to start with the reading-path pages.
+3. Hand each page to `astra-document:doc-writer` as a translation only: the original stays as it is. The agent translates, pins every heading to the original's id, and runs `i18n.mjs stamp <page>`. In a batch, tell the agent to check its page with `node "${CLAUDE_PLUGIN_ROOT}/scripts/i18n.mjs" status` (no build, no Codex call) instead of the full doc-check, which builds the whole site each time.
+4. After the batch, run doc-check once (the build and the links in both languages) and report the new count (`translations: N/M pages`) and what is left.
+
 ## Done when
 
 Every page in the agreed plan exists, your own last run of `check.mjs` exited 0, and the open-points page lists every *(to confirm)* in the set. Paste the real last line of that run in your report.

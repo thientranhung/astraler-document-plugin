@@ -3,7 +3,7 @@
 // and this runs instead. Returns a list of { rule, file, line, message }.
 import fs from 'node:fs';
 import path from 'node:path';
-import { pick } from '../templates/site/src/portal.mjs';
+import { pick, localHome } from '../templates/site/src/portal.mjs';
 
 const ASSET = /\.(svg|png|jpe?g|gif|webp|ico|json|xml|css|js|txt|pdf|woff2?)$/i;
 const attr = (name) => new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'g');
@@ -30,9 +30,12 @@ export function checkLinks(cfg) {
   const origin = 'http://site.invalid';
   // Portal Home and the parts are served by the project beside the docs site, not built by it.
   const portalPaths = new Set();
+  // Portal Home is written beside the site, so its addresses (English and the Vietnamese one beside it) are not
+  // build pages. A part's address is exempt as written; its Vietnamese form inside the site is checked like a page.
   for (const v of cfg.portal ? [cfg.portal.home, ...(cfg.portal.parts || []).map((x) => x && x.href)] : []) {
     for (const l of ['en', 'vi']) { const h = pick(v, l); if (h && h.startsWith('/')) portalPaths.add(h.split('#')[0]); }
   }
+  for (const l of ['en', 'vi']) { const h = cfg.portal && localHome(cfg.portal.home, l); if (h && h.startsWith('/')) portalPaths.add(h.split('#')[0]); }
   const seen = new Set();
   for (const [p, html] of pages) {
     const relPage = path.relative(build, p).split(path.sep).join('/');
@@ -42,6 +45,9 @@ export function checkLinks(cfg) {
     const viPage = relPage.startsWith('vi/');
     const articleStart = html.indexOf('<article');
     const articleEnd = html.indexOf('</article>');
+    // The note on a page still in English links to the English page on purpose.
+    const noteStart = viPage ? html.indexOf('translation-fallback') : -1;
+    const noteEnd = noteStart >= 0 ? html.indexOf('</blockquote>', noteStart) : -1;
     for (const m of html.matchAll(attr('href'))) {
       const href = unescape(m[1] ?? m[2] ?? m[3]);
       if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(href)) continue;
@@ -57,7 +63,7 @@ export function checkLinks(cfg) {
         problems.push({ rule: 'broken-link', file: `${cfg.siteDir}/build/${relPage}`, line: 0, message: `link to ${href} ${why}` });
       };
       if (ASSET.test(rel)) continue;
-      if (viPage && m.index > articleStart && m.index < articleEnd && !rel.startsWith('vi/') && rel !== 'vi') {
+      if (viPage && m.index > articleStart && m.index < articleEnd && !(m.index > noteStart && m.index < noteEnd) && !rel.startsWith('vi/') && rel !== 'vi') {
         const key = `${relPage} => ${href}`;
         if (!seen.has(key)) {
           seen.add(key);

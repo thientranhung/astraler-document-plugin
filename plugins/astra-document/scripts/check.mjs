@@ -6,7 +6,9 @@
 //   1. lint    source pages in both languages (frontmatter, bare tags, duplicate headings, links),
 //              the profiles in the config, and the rules of the design (design.mjs) and mobile-dev
 //              (mobile.mjs) and product (product.mjs) profiles when they are on
-//      i18n    every page has a translation with the same headings, ids and codes, and is not stale
+//      i18n    every page has a translation with the same headings, ids and codes, and is not stale;
+//              with missing translations, coverage by sidebar group and the reading-path pages left
+//      terms   with "terms" set: map targets exist, terms used with no link to their definition (terms.mjs)
 //   2. build   docusaurus build; a failed build or any Docusaurus warning is an error
 //   3. links   every internal link and #anchor in the built HTML, in both languages
 //      llms    llms.txt and llms-full.txt exist per language and list exactly the published pages
@@ -29,13 +31,14 @@ import { lint, checkHome } from './lint.mjs';
 import { checkFreshness } from './freshness.mjs';
 import { checkLinks, checkLlms, checkCategoryLabels } from './check-links.mjs';
 import { drift } from './drift.mjs';
-import { checkI18n } from './i18n.mjs';
+import { checkI18n, coverage } from './i18n.mjs';
 import { checkConfigProfiles } from './profiles.mjs';
 import { checkDesign } from './design.mjs';
 import { checkMobile } from './mobile.mjs';
 import { checkProduct } from './product.mjs';
 import { checkVersion } from './version.mjs';
 import { checkPortal } from './portal.mjs';
+import { checkTerms } from './terms.mjs';
 import { fileURLToPath } from 'node:url';
 
 const opt = parseArgs(process.argv.slice(2), ['no-build', 'no-drift', 'no-review', 'no-codex', 'json']);
@@ -68,6 +71,19 @@ for (const [name, run] of [['design', checkDesign], ['mobile-dev', checkMobile],
   for (const w of r.warnings) log(`  warning: [${w.rule}] ${w.file}  ${w.message}`);
   for (const n of r.notes) log(`  warning: ${n}`);
   if (cfg.i18n.missing === 'warn') translations = `; translations: ${r.translated}/${r.total} pages`;
+  if (r.translated < r.total) {
+    const c = coverage(cfg, isExcluded, r);
+    log(`  coverage by group: ${c.groups.map((g) => `${g.label} ${g.translated}/${g.total}`).join(', ')}`);
+    const left = c.pages.filter((p) => p.readingPath && p.state === 'missing').map((p) => p.page);
+    if (left.length) log(`  reading path, not translated yet: ${left.join(', ')}`);
+  }
+}
+{
+  const r = checkTerms(cfg, isExcluded);
+  if (r) {
+    section('terms', r.problems, ` (${r.summary})`);
+    for (const w of r.warnings) log(`  warning: [${w.rule}] ${w.file}  ${w.message}`);
+  }
 }
 
 let built = fs.existsSync(path.join(cfg.siteDirAbs, 'build'));

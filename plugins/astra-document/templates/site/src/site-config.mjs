@@ -32,6 +32,9 @@ export const DEFAULTS = {
   freshness: { enabled: true, decisions: ['**/adr/**', '**/decisions/**', 'adr/**', 'decisions/**'], dateKeys: ['last-reviewed', 'updated'] },
   // Astra Project Portal: Portal Home and the project's parts (wireframe, catalog...). See src/portal.mjs.
   portal: null,
+  // Term map: project terms and codes tied to where they are defined; doc-check warns about a term used with
+  // no link to it. { from: [glossary pages, deepest pinned headings are terms], map: { term: 'page.md#anchor' } }. See scripts/terms.mjs.
+  terms: null,
   url: 'http://localhost',
   baseUrl: '/',
   repoUrl: '',

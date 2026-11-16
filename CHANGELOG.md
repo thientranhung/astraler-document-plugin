@@ -10,7 +10,20 @@
 - Confluence channel: follow the company rules for documents in the project space (the folder tree of the mobile project document structure, plain English, the PM approves before a page is filed, old versions move to Archive).
 - Confluence channel, two-way. Confluence has no Mermaid and no MDX, so its pages are written for Confluence, not mirrored: a diagram or interactive part becomes a short summary plus a link to the same section on the online astra-docs site (or an image when there is no site). Edits made on Confluence come back as a change to review. When both sides changed a page, neither wins on its own: the user decides.
 - Portal: a check that the design system uses only declared design tokens, once a project has tokens (no format chosen yet).
+- Term map: show a term's definition when the reader hovers over its link, and link terms on the site without writing the link in the Markdown. Not built: links written in the Markdown reach every channel, and no reader has asked for hover yet.
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
+
+## 0.13.0 (2026-11-16)
+
+From the first weeks on a backend and dashboard project.
+
+- Term map (`terms` in the config): glossary pages whose headings carry pinned ids, table rows with row ids, and a `map` of more terms and codes. doc-check fails when a map target does not exist in a language (`term-target`) and warns about a page that uses a term with no link to its definition (`term-unlinked`). Links stay in the Markdown, so they also reach `llms-full.txt`, the exported pages and the Codex review.
+- doc-writer has a formatting convention: UI labels in bold, glossary terms in italic and linked on first use, actors named one way, code and field names in code spans, warnings and preconditions in admonitions. Bold stays out of everything else.
+- Translation coverage: while pages lack a translation, doc-check prints the count per sidebar group and the reading-path pages (linked from the "Read by role" section of the home page) not translated yet. New `i18n.mjs coverage [--pages <globs>] [--json]` lists the pages that need a translation, missing or stale.
+- doc-write can translate a batch: a folder or glob, one doc-writer hand-off per page, stamped. It asks before more than five pages.
+- The note on an untranslated Vietnamese page links to the same page on the English site. doc-check does not count that link as a translation slip. Run `doc-init --update` to get it in the site.
+- Fixed: a heading whose code span holds an underscore (`` `review_run` ``) got an id without the underscore in the translation check, while Docusaurus keeps it, so a correct Vietnamese pin was reported as `translation-anchor`. Underscores now go only when they mark emphasis.
+- Fixed: with a portal `href` or `home` given as one path, the Vietnamese pages and the Vietnamese Portal Home linked to the English pages, so a reader who chose Vietnamese landed in English. One path is now the English address: a page path of the docs site (under `baseUrl`, no file extension) gets the site's `vi/` prefix in Vietnamese, and a one-path `home` such as `/portal/` leads to `/portal/vi/` (the navbar Project menu and the site name). Full URLs, paths outside the docs site and files such as `/catalog.html` are used as written. Configs that give `{ "en": ..., "vi": ... }` are unchanged. Run `doc-init --update` to get the fix in the site.
 
 ## 0.12.1 (2026-11-16)
 

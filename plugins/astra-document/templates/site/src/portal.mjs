@@ -33,6 +33,28 @@ export function pick(v, locale) {
   return v[locale] ?? v.en ?? Object.values(v)[0] ?? '';
 }
 
+// An href for one language. One path for both languages is read as the English address: in the Vietnamese
+// build a page path of the docs site (under baseUrl, no file extension) gets the site's Vietnamese prefix
+// (baseUrl + "vi/"), so the reader stays in Vietnamese. Full URLs, paths outside the site and files such as
+// /catalog.html (often served beside the docs, in one copy) are left as written.
+const isFile = (h) => /\.[a-z0-9]+$/i.test(h.split(/[?#]/)[0]);
+export function localHref(cfg, v, locale) {
+  const h = pick(v, locale);
+  if (locale !== 'vi' || typeof v !== 'string' || !h.startsWith(cfg.baseUrl) || h.startsWith('//') || isFile(h)) return h;
+  const rest = h.slice(cfg.baseUrl.length);
+  return rest === 'vi' || rest.startsWith('vi/') ? h : `${cfg.baseUrl}vi/${rest}`;
+}
+
+// Portal Home for one language. One path names the English Portal Home; the Vietnamese one is written beside
+// it (portal/vi/index.html), so the Vietnamese address is that path plus "vi/".
+export function localHome(v, locale) {
+  const h = pick(v, locale);
+  if (locale !== 'vi' || typeof v !== 'string' || !h) return h;
+  if (h.endsWith('/')) return `${h}vi/`;
+  if (h.endsWith('/index.html')) return `${h.slice(0, -'index.html'.length)}vi/index.html`;
+  return h;
+}
+
 // The site's own addresses, so the docs part is not linked from its own navbar in either language, whether
 // its href names one address for both languages or one per language.
 const ownPaths = (cfg) => [cfg.baseUrl, `${cfg.baseUrl}vi/`];
@@ -54,7 +76,7 @@ const linkItem = (label, href) => ({ type: 'html', value: `<a class="dropdown__l
 export function portalHomes(cfg) {
   const p = cfg.portal;
   if (!p || !p.home) return null;
-  return Object.fromEntries(LOCALES.map((l) => [l, pick(p.home, l)]).filter(([, h]) => h));
+  return Object.fromEntries(LOCALES.map((l) => [l, localHome(p.home, l)]).filter(([, h]) => h));
 }
 
 // Navbar items for one language: a "Project" menu with Portal Home and every part that has a page.
@@ -64,10 +86,10 @@ export function portalNavItems(cfg, locale) {
   if (!p || !Array.isArray(p.parts)) return [];
   const t = portalText(locale);
   const items = [];
-  const home = pick(p.home, locale);
+  const home = localHome(p.home, locale);
   if (home) items.push(linkItem(t.home, home));
   for (const part of p.parts) {
-    const href = pick(part.href, locale);
+    const href = localHref(cfg, part.href, locale);
     if (!href || part.status === 'not-yet' || ownPaths(cfg).includes(href)) continue;
     items.push(linkItem(`${pick(part.title, locale)}${part.status === 'draft' ? ` (${t.draft})` : ''}`, href));
   }
@@ -133,7 +155,7 @@ export function renderPortalHome(cfg, locale) {
   ].filter(Boolean).join(' · ');
   const statusLabel = { ready: t.ready, draft: t.draftStatus, 'not-yet': t['not-yet'] };
   const cards = (p.parts || []).map((part) => {
-    const href = pick(part.href, locale);
+    const href = localHref(cfg, part.href, locale);
     const live = part.status !== 'not-yet' && href;
     const img = part.image ? `<div class="shot" style="background-image:url('${esc(pick(part.image, locale))}')"></div>` : '';
     const body = `${img}<div class="text"><h2>${esc(pick(part.title, locale))}</h2>${part.summary ? `<p>${esc(pick(part.summary, locale))}</p>` : ''}<div class="tags"><span class="status ${esc(part.status)}">${esc(statusLabel[part.status] || part.status)}</span>${part.phase ? `<span class="phase">${esc(phaseLabel(part.phase, locale))}</span>` : ''}</div></div>`;

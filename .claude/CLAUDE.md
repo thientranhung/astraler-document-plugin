@@ -30,7 +30,8 @@ Giúp một project ĐÃ CÓ CODE (backend là chính) có bộ tài liệu kỹ
 | `scripts/version.mjs` | Version của cả bộ tài liệu (`docsVersion`): `stamp` ghi hash từng trang vào `astra-docs.version.json`, doc-check cảnh báo khi trang đổi mà chưa tăng version |
 | `scripts/portal.mjs`, `templates/site/src/portal.mjs`, `src/plugin-portal.mjs` | Astra Project Portal: kiểm khối `portal`, menu Project trên navbar, sinh Portal Home và `requirements.json` khi build. Ghi chú thiết kế ở `.claude/notes/portal.md` |
 | `tests/fixture-portal/` | Trang yêu cầu, bảng tên, `ui-map` và catalog giả (bản hỏng và bản đúng) cho test portal |
-| `scripts/i18n.mjs` | Kiểm song ngữ EN/VI (thiếu bản dịch, heading, anchor, sha cũ, mã, link) và lệnh `stamp` |
+| `scripts/terms.mjs` | Bản đồ thuật ngữ (`terms`): đích trong `map` phải tồn tại ở cả hai ngôn ngữ (`term-target`), cảnh báo trang dùng thuật ngữ mà không link tới định nghĩa (`term-unlinked`) |
+| `scripts/i18n.mjs` | Kiểm song ngữ EN/VI (thiếu bản dịch, heading, anchor, sha cũ, mã, link), lệnh `stamp` và `coverage` (trang cần dịch theo nhóm, trang trên đường đọc trước) |
 | `scripts/review.mjs`, `review-prompt.md`, `review-schema.json` | Codex gate: gọi codex CLI, lưu trạng thái ở `<siteDir>/reviews/`, luật gate |
 | `tests/restamp-fixtures.sh` | Ghi lại `source_sha256` cho bản VI của các fixture sau khi sửa bản gốc |
 | `tests/fake-codex.sh` | Codex giả cho `tests/run.sh`, không tốn quota |

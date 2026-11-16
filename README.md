@@ -72,6 +72,7 @@ One file at the root of the target repo, `astra-docs.config.json`:
 | `docsVersion`, `docsStatus` | empty | One version for the whole documentation set, for example `4.0.0` and `draft`. Shown in the navbar, the footer and `llms.txt`/`llms-full.txt`, in both languages. Empty: no label. This is not Docusaurus versioning; there is one current set. `scripts/version.mjs stamp` records the version and a hash of each page in `astra-docs.version.json`, and doc-check warns when pages changed since without a bump |
 | `freshness` | on | Warn (`stale-vs-decision`) when a page links to a decision record dated after the page was last reviewed. `decisions`: globs of decision pages (default `adr` and `decisions` folders); `dateKeys`: the review-date keys, first found wins (default `last-reviewed`, `updated`); `enabled: false` turns it off. A decision's date is its `date` frontmatter, else a `Date: YYYY-MM-DD` line in its body; a decision with neither is not compared, and a folder's `README.md` or `index.md` is not a decision. Pages whose status is superseded, deprecated or archived are skipped |
 | `portal` | `null` | Astra Project Portal: Portal Home and the project's parts, with a Project menu in the docs navbar. See the section below |
+| `terms` | `null` | Term map: `from` (glossary pages: each heading with a pinned id defines a term, each table row with a row id a code) and `map` (`{ "P7": "reference/rules.md#rule-p7" }`). doc-check fails on a map target that does not exist (`term-target`) and warns about a page that uses a term with no link to its definition (`term-unlinked`). See "Terms and codes" below |
 | `docsChangelog` | empty | File, from the repo root, that must have an entry for each `docsVersion`; doc-check warns and `stamp` refuses when it does not. Empty: not checked |
 | `url`, `baseUrl` | `http://localhost`, `/` | Where the site is served |
 | `repoUrl` | empty | For example `https://github.com/org/repo/blob/main`. Links that leave `source` point here; when empty they become plain text |
@@ -130,7 +131,7 @@ Declare the parts in `portal` in `astra-docs.config.json`. A text value is a str
 }
 ```
 
-`status` is `ready`, `draft` or `not-yet`; a ready or draft part needs an `href`. A plain `href` is used for both languages; that suits a project that serves each language at the same path (by a cookie, say). A project with a page per language gives `{ "en": "/en/catalog.html", "vi": "/catalog.html" }`. The docs part is left off the docs navbar whichever form it uses. `phase` (of the portal or a part) is text, or one of the ids `prd`, `wireframe`, `ui-design`, `dev-handoff`, which are shown as a label in each language. Optional per part: `summary`, `phase`, `image`, and `source` (repo files, such as the catalog's HTML, whose requirement ids are checked).
+`status` is `ready`, `draft` or `not-yet`; a ready or draft part needs an `href`. A plain `href` is the English address. When it is a page path of the docs site (it starts with `baseUrl` and has no file extension), Vietnamese pages and the Vietnamese Portal Home link to the same path under the site's `vi/` prefix, so a reader stays in their language; a full URL, a path outside the docs site or a file such as `/catalog.html` is used as written in both languages (that suits a part served at one address for both, by a cookie, say). A part with its own page per language gives `{ "en": "/en/catalog.html", "vi": "/catalog.html" }`. Likewise a plain `home` such as `"/portal/"` is the English Portal Home, and Vietnamese pages lead to `/portal/vi/`, where the build writes the Vietnamese one. The docs part is left off the docs navbar whichever form it uses. `phase` (of the portal or a part) is text, or one of the ids `prd`, `wireframe`, `ui-design`, `dev-handoff`, which are shown as a label in each language. Optional per part: `summary`, `phase`, `image`, and `source` (repo files, such as the catalog's HTML, whose requirement ids are checked).
 
 What the site does with it:
 
@@ -162,13 +163,31 @@ doc-check fails when the two drift apart:
 | `translation-link` | A Vietnamese page links into the English site |
 | `translation-category` (warning) | Sidebar category labels read the same in Vietnamese as in English; their translations go in `<siteDir>/i18n/vi/docusaurus-plugin-content-docs/current.json` |
 
-While English is the original, a Vietnamese page that has no translation yet is built from the English text with a short note at the top saying so (`i18n.fallbackBanner`, on by default).
+While English is the original, a Vietnamese page that has no translation yet is built from the English text with a short note at the top saying so, and a link to the same page on the English site (`i18n.fallbackBanner`, on by default).
+
+While pages are missing a translation, doc-check prints the coverage per sidebar group (`guides 3/20, reference 10/40`) and lists the pages linked from the "Read by role" section of the home page (the whole home page when it has none) that are not translated yet, so the reading paths can be translated first. `node <plugin>/scripts/i18n.mjs coverage [--pages <globs>] [--json]` lists every page that needs a translation (`missing` or `stale`), reading-path pages first; doc-write uses it to translate a folder in one batch.
 
 A repo that is still being translated sets `i18n.missing` to `warn`. A missing translation is then a warning for a page that is unchanged against `i18n.base` in git (the repo's main branch, chosen by doc-init, so a page stays new after it is committed on a working branch), and still an error for a page that is new or was just edited (untracked files count as new). Outside a git repository every missing translation is a warning, and the check says it could not tell new pages from old. In this mode the last line of doc-check ends with `translations: N/M pages`, and the Codex review still runs. Every other rule keeps failing for pages that are translated.
 
 With English as the original, the Vietnamese site shows a page's English text until it is translated, and links to it from translated pages keep working. With Vietnamese as the original this does not hold: Docusaurus builds only pages that exist in English, so a Vietnamese page without an English file is not published in either language, and links to it break. The warning for such a page lists every link that points at it.
 
 A translation keeps the same relative links as its original. After updating a translation, record it with `node <plugin>/scripts/i18n.mjs stamp <page>`.
+
+## Terms and codes
+
+A reader should be able to click a project term or a short code (a rule id, a signal name) and read what it means. Set `terms` in the config:
+
+```json
+"terms": {
+  "from": ["reference/glossary.md"],
+  "map": { "P7": "reference/rules.md#rule-p7" }
+}
+```
+
+On a `from` page the deepest pinned headings define the terms (the heading text, `### Hold window {#hold-window}`); shallower headings only group them (the glossary shape is in `profiles/common.md`). Every table row whose first cell is a row id (`rowIdPattern`) defines a code. A glossary kept as a table gives no anchor per term: list those terms in `map`. A `map` target can be a heading, a code row or a numbered row (`index.md#open-points-1`). The Vietnamese pages are read from the translated `from` pages, so a Vietnamese page is checked against the Vietnamese terms. `map` adds terms or codes defined elsewhere. The writer links the first use on each page in the Markdown, so the link is also in the exported Markdown, `llms-full.txt` and what the Codex review reads. doc-check then:
+
+- fails (`term-target`) when a `map` entry points to a page that does not exist or to an anchor the page lacks in one of the languages;
+- warns (`term-unlinked`) when a page uses a term in its prose with no link to its definition. Code spans, code blocks, headings and the defining page are not uses. A term with a lower-case letter matches whatever the case of its first letter; a code matches as written.
 
 ## Files for AI tools
 

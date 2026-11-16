@@ -846,7 +846,41 @@ for (const l of ['en', 'vi']) console.log(l, portalNavItems(cfg, l)[0].items.map
 " > "$WORK/portal-nav.log" 2>&1
 hasnt portal-nav.log 'href="/docs/"' "the docs part with one href for both languages stays off the menu in both languages"
 has portal-nav.log 'vi <a class="dropdown__link" href="/c.html">' "other parts stay on the Vietnamese menu"
+# One path for both languages: a path inside the docs site gets the Vietnamese prefix in the Vietnamese build,
+# and a one-path portal.home leads to the Portal Home written beside it (portal/vi/).
+node --input-type=module -e "
+import fs from 'node:fs';
+import { portalNavItems, portalHomes, renderPortalHome } from '$PLUGIN/templates/site/src/portal.mjs';
+const cfg = { baseUrl: '/', title: 'T', portal: { home: '/portal/', parts: [{ id: 'docs', title: 'Docs', href: '/', status: 'ready' }, { id: 'sc', title: 'Catalog', href: '/design/screen-catalog/', status: 'ready' }, { id: 'x', title: 'Proto', href: 'https://example.com/p', status: 'ready' }, { id: 'f', title: 'File', href: '/catalog.html', status: 'ready' }] } };
+for (const l of ['en', 'vi']) console.log(l, portalNavItems(cfg, l).find((i) => i.type === 'dropdown').items.map((i) => i.value).join(' '));
+console.log('homes', JSON.stringify(portalHomes(cfg)));
+fs.writeFileSync('$WORK/portal-locale-vi.html', renderPortalHome(cfg, 'vi'));
+fs.writeFileSync('$WORK/portal-locale-en.html', renderPortalHome(cfg, 'en'));
+" > "$WORK/portal-locale.log" 2>&1
+has portal-locale.log 'vi <a class="dropdown__link" href="/portal/vi/">Trang dự án</a>' "a one-path portal home leads to the Vietnamese Portal Home from Vietnamese pages"
+has portal-locale.log 'href="/vi/design/screen-catalog/">' "a one-path part inside the docs site keeps the Vietnamese reader in Vietnamese"
+has portal-locale.log 'en <a class="dropdown__link" href="/portal/">Project home</a> <a class="dropdown__link" href="/design/screen-catalog/">' "English pages keep the path as written"
+has portal-locale.log 'homes {"en":"/portal/","vi":"/portal/vi/"}' "the site name leads to the Portal Home of the reader's language"
+has portal-locale-vi.html '<a class="card" href="/vi/">' "the docs card on the Vietnamese Portal Home leads to the Vietnamese docs"
+has portal-locale-vi.html '<a class="card" href="/vi/design/screen-catalog/">' "Vietnamese Portal Home cards lead to Vietnamese pages"
+has portal-locale-vi.html '<a class="card" href="https://example.com/p">' "a full URL is left as written"
+has portal-locale-vi.html '<a class="card" href="/catalog.html">' "a file such as /catalog.html is left as written, even under base URL /"
+has portal-locale.log 'vi <a class="dropdown__link" href="/portal/vi/">Trang dự án</a> <a class="dropdown__link" href="/vi/design/screen-catalog/">Catalog</a> <a class="dropdown__link" href="https://example.com/p">Proto</a> <a class="dropdown__link" href="/catalog.html">' "and so on the Vietnamese menu"
+has portal-locale-en.html '<a class="card" href="/design/screen-catalog/">' "English Portal Home cards keep the path"
 hasnt check-15c.log '[broken-link]' "links to the parts are not broken links under the default base URL"
+# The reporter's setup: base URL / and a one-path home. The Vietnamese Portal Home is written beside the
+# build, so a link to it from a Vietnamese page is not a broken link.
+cp "$REPO/astra-docs/build/vi/index.html" "$WORK/vi-index.saved"
+printf '<a href="/portal/vi/">home</a><a href="/vi/nowhere/">x</a>' >> "$REPO/astra-docs/build/vi/index.html"
+node --input-type=module -e "
+import { loadConfig } from '$REPO/astra-docs/src/site-config.mjs';
+import { checkLinks } from '$PLUGIN/scripts/check-links.mjs';
+const cfg = loadConfig('$REPO'); cfg.portal = { ...cfg.portal, home: '/portal/' };
+console.log(checkLinks(cfg).problems.map((p) => p.message).join('\n'));
+" > "$WORK/portal-home-link.log" 2>&1
+hasnt portal-home-link.log '/portal/vi/' "a link to the Vietnamese Portal Home of a one-path home is not a broken link under base URL /"
+has portal-home-link.log '/vi/nowhere/' "while a real broken link on the same page still is"
+cp "$WORK/vi-index.saved" "$REPO/astra-docs/build/vi/index.html"
 node -e 'const fs=require("fs"),f=process.argv[1],c=JSON.parse(fs.readFileSync(f));c.portal.parts[3].status="draft";c.portal.parts[3].href="/tokens.html";fs.writeFileSync(f,JSON.stringify(c,null,2))' "$REPO/astra-docs.config.json"
 node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-15d.log" 2>&1
 has check-15d.log '[portal-home-stale] astra-docs/portal/index.html  Portal Home is older than the config' "a Portal Home older than the config is reported without a build"
@@ -917,6 +951,8 @@ hasnt repo/astra-docs/build/vi/reference/errors/index.html 'chưa được dịc
 grep -qE 'href="?/docs/vi/reference/errors/#codes"?' "$REPO/astra-docs/build/vi/ops/only-en/index.html" && ok "an untranslated page links to a translated page under /vi/" || { bad "an untranslated page links to a translated page under /vi/"; grep -o 'href=[^ >]*errors[^ >]*' "$REPO/astra-docs/build/vi/ops/only-en/index.html"; }
 hasnt check-18.log 'build-warning' "no unresolved Markdown link warning from the fallback page"
 hasnt check-18.log 'broken-link' "and no broken link"
+grep -qE '<a href="?\.\./\.\./\.\./ops/only-en/"?[^>]*>Xem bản tiếng Anh' "$REPO/astra-docs/build/vi/ops/only-en/index.html" && ok "the note links to the English page" || { bad "the note links to the English page"; grep -o 'translation-fallback.\{0,400\}' "$REPO/astra-docs/build/vi/ops/only-en/index.html"; }
+hasnt check-18.log 'translation-link' "the note's link to the English page is not a translation slip"
 has check-18.log 'warning: [translation-category] astra-docs/i18n/vi/docusaurus-plugin-content-docs/current.json' "sidebar category labels that read the same in both languages are warned about"
 has check-18.log 'explanation' "the warning names the labels"
 mkdir -p "$REPO/astra-docs/i18n/vi/docusaurus-plugin-content-docs"
@@ -932,6 +968,8 @@ rm -f "$REPO/astra-docs/i18n/vi/docusaurus-plugin-content-docs/current.json"
 has repo/astra-docs/portal/index.html '<a href="vi/" hreflang="vi" lang="vi">Tiếng Việt</a>' "Portal Home links to the other language beside it when home is one path"
 has repo/astra-docs/portal/vi/index.html '<a href="../" hreflang="en" lang="en">English</a>' "and back"
 has repo/astra-docs/portal/vi/index.html '<a href="/docs/vi/">Tài liệu</a>' "Portal Home links to the docs in its language"
+grep -qE 'href="?/portal/vi/"?[^>]*>Trang dự án' "$REPO/astra-docs/build/vi/index.html" && ok "the Vietnamese Project menu leads to the Vietnamese Portal Home when home is one path" || bad "the Vietnamese Project menu leads to the Vietnamese Portal Home when home is one path"
+grep -qE '<a href="?/portal/vi/"?[^>]*navbar__brand[^>]*data-portal-home' "$REPO/astra-docs/build/vi/index.html" && ok "and so does the Vietnamese site name" || bad "the Vietnamese site name leads to the Vietnamese Portal Home when home is one path"
 G rm -rq docs/ops > /dev/null; G commit -qm "drop the page"; cp "$WORK/config.before-18" "$REPO/astra-docs.config.json"; rm -rf "$REPO/astra-docs/portal"
 
 echo "19. a blocker deferred to a ticket by the owner"
@@ -970,6 +1008,80 @@ RV auto > "$WORK/review-20c.log" 2>&1; code=$?
 [ $code -eq 0 ] && has review-20c.log 'passed with 1 blocker(s) deferred to tickets (IN-420)' "a deferred point raised again under a new id keeps its answer and counts once" || { bad "a deferred point raised again keeps its answer (exit $code)"; cat "$WORK/review-20c.log"; }
 grep -q "raised again; keeps the answer of $A" "$REPO"/astra-docs/reviews/*.md && ok "the report says which answer it kept" || bad "the report says which answer it kept"
 G checkout -q HEAD -- docs/index.md; rm -rf "$REPO/docs/ops" "$REPO/$VI/ops"; setcfg review '{"codex":"off"}'
+
+echo "21. a term map: terms used with no link to their definition, targets that do not exist"
+mkdir -p "$REPO/$VI/guides"
+printf -- '---\ntitle: Glossary\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\n## Hold window {#hold-window}\n\nThe days a payout waits. A hold window ends at midnight.\n\n## Settlement batch {#settlement-batch}\n\nPayouts sent together.\n\n## Rule P7 {#rule-p7}\n\nA payout over the limit waits for review.\n' > "$REPO/docs/reference/glossary.md"
+printf -- '---\ntitle: Thuật ngữ\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\n## Thời gian giữ {#hold-window}\n\nSố ngày một khoản chi chờ.\n\n## Lô quyết toán {#settlement-batch}\n\nCác khoản chi gửi cùng nhau.\n\n## Luật P7 {#rule-p7}\n\nKhoản chi vượt hạn mức chờ duyệt.\n' > "$REPO/$VI/reference/glossary.md"
+printf -- '---\ntitle: Payouts\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\n## Settlement batch timing {#timing}\n\nA payout waits for the hold window, then P7 applies. It joins a [settlement batch](../reference/glossary.md#settlement-batch). Code such as `Hold window` is not prose.\n' > "$REPO/docs/guides/payouts.md"
+printf -- '---\ntitle: Khoản chi\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\n## Thời điểm lô quyết toán {#timing}\n\nKhoản chi chờ hết thời gian giữ, rồi áp dụng [P7](../reference/glossary.md#rule-p7). Nó vào một [lô quyết toán](../reference/glossary.md#settlement-batch).\n' > "$REPO/$VI/guides/payouts.md"
+node "$PLUGIN/scripts/i18n.mjs" stamp reference/glossary.md guides/payouts.md --repo "$REPO" > /dev/null
+setcfg terms '{"from":["reference/glossary.md"],"map":{"P7":"reference/glossary.md#rule-p7","P8":"reference/glossary.md#rule-p8","P9":"reference/gone.md#x"}}'
+node "$PLUGIN/scripts/terms.mjs" --repo "$REPO" > "$WORK/terms.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "a term map with a target that does not exist fails (exit 1)" || bad "a term map with a target that does not exist fails (exit $code)"
+has terms.log '[term-target] astra-docs.config.json  terms.map "P8" points to reference/glossary.md#rule-p8, which has no such anchor' "a map entry whose anchor is missing is reported"
+has terms.log '[term-target] astra-docs.config.json  terms.map "P9" points to reference/gone.md, which is not a page' "a map entry whose page is missing is reported"
+has terms.log 'warning: [term-unlinked] docs/guides/payouts.md:10  uses "hold window" with no link to its definition (reference/glossary.md#hold-window)' "a glossary term used with no link is a warning, whatever the case of its first letter"
+has terms.log 'warning: [term-unlinked] docs/guides/payouts.md:10  uses "P7" with no link to its definition (reference/glossary.md#rule-p7)' "a mapped code used with no link is a warning"
+hasnt terms.log '"settlement batch" with no link' "a term linked on the page is not reported, even when a heading uses it first"
+hasnt terms.log '"Hold window"' "a term inside a code span is not a use"
+hasnt terms.log 'docs/reference/glossary.md:' "the page that defines a term is not reported"
+has terms.log "warning: [term-unlinked] $VI/guides/payouts.md:11  uses \"thời gian giữ\" with no link to its definition" "terms are read from the Vietnamese glossary for Vietnamese pages"
+hasnt terms.log "$VI/guides/payouts.md:11  uses \"P7\"" "a code linked on the Vietnamese page is not reported"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-21.log" 2>&1; code=$?
+[ $code -eq 1 ] && has check-21.log '== terms: 2 problem(s)' "doc-check has a terms section that fails on a missing target" || bad "doc-check has a terms section that fails on a missing target (exit $code)"
+has check-21.log 'warning: [term-unlinked]' "and lists the unlinked terms as warnings"
+setcfg terms '{"from":["reference/glossary.md"],"map":{"P7":"reference/glossary.md#rule-p7","OP1":"index.md#open-points-1","E3":"reference/errors.md#ERR-3"}}'
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-21b.log" 2>&1
+has check-21b.log '== terms: ok (6 term(s)' "a correct term map passes, unlinked uses stay warnings"
+hasnt check-21b.log 'OP1' "a target on a numbered row (open points) is an anchor"
+hasnt check-21b.log '"E3" points' "a target on a code row is an anchor"
+mkdir -p "$REPO/docs/concepts" "$REPO/$VI/concepts"
+printf -- '---\ntitle: Terms\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\n## Codes {#codes}\n\n### Batch window {#batch-window}\n\nWhen batches close.\n' > "$REPO/docs/concepts/terms.md"; syncvi concepts/terms.md
+printf -- '---\ntitle: Notes\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\nThe codes are listed below. The batch window closes at noon.\n' > "$REPO/docs/concepts/notes.md"; syncvi concepts/notes.md
+setcfg terms '{"from":["concepts/terms.md"]}'
+node "$PLUGIN/scripts/terms.mjs" --repo "$REPO" > "$WORK/terms-group.log" 2>&1
+hasnt terms-group.log 'uses "codes"' "a heading that groups glossary entries is not a term"
+has terms-group.log 'docs/concepts/notes.md:8  uses "batch window"' "the entries under it are"
+rm -rf "$REPO/docs/concepts" "$REPO/$VI/concepts"
+setcfg terms 'null'
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-21c.log" 2>&1
+hasnt check-21c.log '== terms' "without terms there is no terms section"
+rm -f "$REPO/docs/reference/glossary.md" "$REPO/$VI/reference/glossary.md" "$REPO/docs/guides/payouts.md" "$REPO/$VI/guides/payouts.md"
+
+echo "21b. heading ids keep the underscores of a code span, as Docusaurus does"
+mkdir -p "$REPO/docs/ops" "$REPO/$VI/ops"
+printf -- '---\ntitle: Tables\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\n## `review_run` table (append-only) *(new)*\n\nRows.\n' > "$REPO/docs/ops/tables.md"
+printf -- '---\ntitle: Bảng\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\n## Bảng `review_run` {#review_run-table-append-only-new}\n\nCác dòng.\n' > "$REPO/$VI/ops/tables.md"
+node "$PLUGIN/scripts/i18n.mjs" stamp ops/tables.md --repo "$REPO" > /dev/null
+node "$PLUGIN/scripts/i18n.mjs" status --repo "$REPO" > "$WORK/i18n-21b.log" 2>&1
+hasnt i18n-21b.log 'ops/tables.md' "a translation pinned to the id Docusaurus gives a heading with a code span is not reported"
+sed -i '' 's/{#review_run-table-append-only-new}/{#reviewrun-table-append-only-new}/' "$REPO/$VI/ops/tables.md"
+node "$PLUGIN/scripts/i18n.mjs" status --repo "$REPO" > "$WORK/i18n-21c.log" 2>&1
+has i18n-21c.log 'review_run-table-append-only-new' "a pin without the underscore is reported, naming the id Docusaurus gives"
+rm -rf "$REPO/docs/ops" "$REPO/$VI/ops"
+
+echo "22. translation coverage by sidebar group, reading-path pages first"
+cp "$REPO/astra-docs.config.json" "$WORK/config.before-22"
+setcfg i18n '{"source":"en","missing":"warn"}'
+for p in guides/deploy.md reference/config.md explanation/refunds.md; do mv "$REPO/$VI/$p" "$WORK/vi-saved-$(echo $p | tr / _)"; done
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-22.log" 2>&1
+has check-22.log '  coverage by group: ' "doc-check reports translation coverage by sidebar group"
+has check-22.log 'guides 0/1' "with the count of translated pages per group"
+has check-22.log 'explanation 1/2' "for each group"
+has check-22.log '  reading path, not translated yet: guides/deploy.md, reference/config.md' "pages the home page links to are listed first"
+hasnt check-22.log 'not translated yet: guides/deploy.md, reference/config.md, explanation' "a page the home page links to outside Read by role (an open point) is not in that list"
+node "$PLUGIN/scripts/i18n.mjs" coverage --repo "$REPO" --pages 'reference/**' > "$WORK/coverage-22.log" 2>&1
+has coverage-22.log 'reference/config.md  missing  reading path' "i18n.mjs coverage lists the pages a glob selects that need a translation"
+hasnt coverage-22.log 'explanation/refunds.md' "and only those"
+sed -i '' 's/^The nightly/The daily/; s/ten seconds/eleven seconds/' "$REPO/docs/reference/data.md"; printf '\nOne more line.\n' >> "$REPO/docs/reference/data.md"
+node "$PLUGIN/scripts/i18n.mjs" coverage --repo "$REPO" --pages 'reference/**' > "$WORK/coverage-22b.log" 2>&1
+has coverage-22b.log 'reference/data.md  stale' "and translations older than their original"
+node "$PLUGIN/scripts/i18n.mjs" coverage --repo "$REPO" --pages 'reference/**' --json > "$WORK/coverage-22.json" 2>&1
+has coverage-22.json '"page": "reference/config.md"' "with a JSON form for doc-write"
+G checkout -q HEAD -- docs/reference/data.md
+for p in guides/deploy.md reference/config.md explanation/refunds.md; do mv "$WORK/vi-saved-$(echo $p | tr / _)" "$REPO/$VI/$p"; done
+cp "$WORK/config.before-22" "$REPO/astra-docs.config.json"
 
 echo
 [ $fail -eq 0 ] && echo "ALL PASS (logs in $WORK)" || echo "FAILED (logs in $WORK)"
