@@ -1140,6 +1140,24 @@ G checkout -q HEAD -- docs/reference/data.md
 for p in guides/deploy.md reference/config.md explanation/refunds.md; do mv "$WORK/vi-saved-$(echo $p | tr / _)" "$REPO/$VI/$p"; done
 cp "$WORK/config.before-22" "$REPO/astra-docs.config.json"
 
+echo "23. two reviews started at once in one repo"
+setcfg review '{"codex":"optional"}'; closeall
+before=$(ls "$REPO"/astra-docs/reviews/*.json | wc -l | tr -d ' ')
+n=$(calls); printf '{"summary":"clean","pages_reviewed":["docs/index.md"],"findings":[]}\n' > "$WORK/codex-out.json.$((n + 1))"; cp "$WORK/codex-out.json.$((n + 1))" "$WORK/codex-out.json.$((n + 2))"
+FAKE_CODEX_SLEEP=3 RV run --pages index.md > "$WORK/review-23a.log" 2>&1 & pa=$!
+sleep 1
+FAKE_CODEX_SLEEP=3 RV run --pages guides/deploy.md > "$WORK/review-23b.log" 2>&1; cb=$?
+wait $pa; ca=$?
+[ $ca -eq 0 ] && ok "the first review runs" || { bad "the first review runs (exit $ca)"; cat "$WORK/review-23a.log"; }
+[ $cb -eq 2 ] && has review-23b.log 'another review.mjs is running in this repository' "a second review started meanwhile stops and says why" || { bad "a second review started meanwhile stops (exit $cb)"; cat "$WORK/review-23b.log"; }
+after=$(ls "$REPO"/astra-docs/reviews/*.json | wc -l | tr -d ' ')
+[ "$after" = "$((before + 1))" ] && ok "only one review record was written" || bad "only one review record was written ($before -> $after)"
+[ ! -e "$REPO/astra-docs/reviews/.lock" ] && ok "the lock is gone when the run ends" || bad "the lock is gone when the run ends"
+closeall
+printf '{"pid":999999,"command":"auto","started":"2026-11-16T00:00:00.000Z"}\n' > "$REPO/astra-docs/reviews/.lock"
+RV run --pages index.md > "$WORK/review-23c.log" 2>&1 && ok "a lock left by a process that is gone does not block" || { bad "a lock left by a process that is gone does not block"; cat "$WORK/review-23c.log"; }
+closeall; setcfg review '{"codex":"off"}'
+
 echo
 [ $fail -eq 0 ] && echo "ALL PASS (logs in $WORK)" || echo "FAILED (logs in $WORK)"
 exit $fail

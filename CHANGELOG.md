@@ -15,6 +15,11 @@
 - Term map: one line per page in doc-check output instead of one per term, when a large set has thousands of `term-unlinked` warnings.
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
 
+## 0.14.1 (2026-11-16)
+
+- Fixed: two `review.mjs` runs at once in one repo (several writer agents, or two sessions) took the same review id and wrote the same Codex output file, so one set of findings was lost and its pages stayed unreviewed. A run that writes review state now holds `<siteDir>/reviews/.lock`; a second run stops at once (exit 2) and names the run that holds it. A lock left by a process that is gone is taken over. Run `doc-init --update` to add the lock file to the site's `.gitignore`.
+- doc-write and doc-writer: when several writers work at once, each checks with `--no-codex`, and the session that handed out the work runs one review for all their pages and closes it.
+
 ## 0.14.0 (2026-11-16)
 
 From the first use of the term map on a large set.

@@ -3,6 +3,7 @@
 #   FAKE_CODEX_LOGIN   exit code of "login status" (default 0)
 #   FAKE_CODEX_OUT     file copied to the -o path on "exec"; "<file>.<n>" wins for call number n
 #   FAKE_CODEX_CALLS   file that counts "exec" calls
+#   FAKE_CODEX_SLEEP   seconds an "exec" takes (default 0)
 case "$1" in
   --version) echo "codex-cli 0.0.0-fake"; exit 0 ;;
   login) exit "${FAKE_CODEX_LOGIN:-0}" ;;
@@ -11,6 +12,7 @@ case "$1" in
     out=""; prev=""
     for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done
     cat > "${FAKE_CODEX_CALLS}.prompt"
+    sleep "${FAKE_CODEX_SLEEP:-0}"
     src="$FAKE_CODEX_OUT"; [ -f "$FAKE_CODEX_OUT.$n" ] && src="$FAKE_CODEX_OUT.$n"
     [ -n "$out" ] && cp "$src" "$out"
     echo '{"type":"turn.completed","usage":{"input_tokens":1000,"output_tokens":200}}'

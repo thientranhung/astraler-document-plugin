@@ -16,7 +16,7 @@
 //   node review.mjs status                    print the open review
 //   common: [--repo <dir>] [--config <file>] [--json]
 //
-// Exit code: 0 passed or skipped, 1 gate failed, 2 could not run.
+// Exit code: 0 passed or skipped, 1 gate failed, 2 could not run (also: another run holds the lock).
 //
 // Only pages in the original language (i18n.source) are reviewed; translations are checked
 // mechanically by i18n.mjs. Codex gets the list of pages and read access to the repository, nothing else: no notes, plans or
@@ -423,6 +423,35 @@ function respond(cfg, opt) {
   return { status: 'recorded', summary: `${id} recorded as ${status}${state.closed ? ` in ${reportPath(cfg, state)}` : ''}; ${next}`, notes: status === 'fixed' ? ['if the page has a translation, update it and run "i18n.mjs stamp <page>", or doc-check reports translation-stale'] : [], problems: [] };
 }
 
+// ---------- one run at a time ----------
+
+// Every command that writes review state holds <siteDir>/reviews/.lock while it runs, so two writers in
+// one repo cannot take the same review id or write the same Codex output file. The file is created with
+// "wx" (fails when it exists), so only one process can hold it. A lock whose process is gone, or older than
+// the Codex timeout, is left over from a crash and is taken over.
+function takeLock(cfg, command) {
+  const file = path.join(reviewsDir(cfg), '.lock');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      fs.writeFileSync(file, `${JSON.stringify({ pid: process.pid, command, started: new Date().toISOString() })}\n`, { flag: 'wx' });
+      return () => { try { if (JSON.parse(fs.readFileSync(file, 'utf8')).pid === process.pid) fs.rmSync(file); } catch { /* already gone */ } };
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+    }
+    let held = {};
+    try { held = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* half written: read as stale */ }
+    let alive = false;
+    try { process.kill(held.pid, 0); alive = true; } catch (e) { alive = e.code === 'EPERM'; }
+    const age = Date.now() - Date.parse(held.started || 0);
+    if (alive && age < (cfg.review.timeoutMinutes + 5) * 60000) {
+      throw new Stop(2, `another review.mjs is running in this repository ("${held.command}", pid ${held.pid}, started ${held.started}). Only one review runs at a time: wait until it ends, then run this again. When several writers work at once, one of them (or the session that handed out the work) runs the review for all their pages.`);
+    }
+    fs.rmSync(file, { force: true });
+  }
+  throw new Stop(2, 'could not take the review lock');
+}
+
 // ---------- command line ----------
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
@@ -438,8 +467,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const cmd = opt._[0] || 'auto';
   let result;
   let code = 0;
+  let release = () => {};
   try {
     const cfg = loadConfig(opt.repo || process.cwd(), opt.config);
+    if (cmd !== 'status') release = takeLock(cfg, cmd);
     if (cmd === 'auto') result = auto(cfg, { allowCall: !opt['no-codex'] });
     else if (cmd === 'run') {
       const published = publishedPages(cfg, excludeMatcher(cfg), cfg.originalDir);
@@ -472,6 +503,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (!(e instanceof Stop)) throw e;
     result = { status: 'error', summary: e.message, notes: [], problems: [] };
     code = e.code;
+  } finally {
+    release();
   }
   if (opt.json) console.log(JSON.stringify(result));
   else {

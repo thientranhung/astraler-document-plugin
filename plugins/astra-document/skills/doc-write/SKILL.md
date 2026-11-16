@@ -22,6 +22,8 @@ Writes pages from the sources of truth, in the order a reader needs them. What t
 
 6. For each page, spawn the `astra-document:doc-writer` agent (Agent tool, `subagent_type: "astra-document:doc-writer"`) and give it one page or one section: the page type, the profile folder and the shape to follow from its `page-templates.md`, the standard from step 3 if there is one, and the source locations from step 4. This holds for a single small page too: the agent carries the rules on sourcing, pinned ids, translation and the definition of done. Only if the agent cannot be spawned, read `${CLAUDE_PLUGIN_ROOT}/agents/doc-writer.md` and follow it yourself, and say so in your report. One page per hand-off keeps each page checked before the next starts. A hand-off covers the page in both languages: the original, then its translation.
 
+   When you run several doc-writer agents at once in one repo, tell each of them to run doc-check with `--no-codex`. A repo has one open review at a time and one review.mjs run at a time (a second run stops with "another review.mjs is running"), so agents that each start a review collide or wait on one another. When they are done, you run the review: `check.mjs` once, or `review.mjs run --pages <all their pages>` when the repo has no git, then answer the findings as doc-review describes. You alone close that review.
+
 7. When the agent reports a page done, run the check yourself before you report anything:
 
    ```bash

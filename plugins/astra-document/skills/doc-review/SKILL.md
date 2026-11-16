@@ -80,6 +80,7 @@ Old pages that were never reviewed tend to yield new findings each time Codex re
 | `escalated` needs the finding id on a published page, and is accepted only after a repeat or the last round | The disagreement is written where a person will read it |
 | `deferred` needs `--ticket`, `--by` and the finding id on a published page | A fix put off by the owner stays traceable and visible to readers |
 | Unchanged pages are not sent twice, and the round count is kept in the record | Quota |
+| One review.mjs run at a time per repo (`<siteDir>/reviews/.lock`); a second run stops with exit 2 and names the one that holds the lock. A lock left by a process that is gone is taken over | Two runs at once took the same review id and wrote the same Codex output file, and one set of findings was lost |
 
 The prompt tells Codex to stay out of `<siteDir>/reviews/` so that earlier answers do not influence it. The read-only sandbox does not hide that folder, so this depends on Codex following the instruction.
 
