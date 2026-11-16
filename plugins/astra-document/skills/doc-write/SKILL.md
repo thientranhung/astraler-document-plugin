@@ -6,7 +6,7 @@ argument-hint: "<page or area to document> [for <role>]"
 
 # doc-write
 
-Writes pages from the sources of truth, in the order a reader needs them. What to write comes from a role profile in `${CLAUDE_PLUGIN_ROOT}/profiles/`. The writing itself is done by the `astraler-document:doc-writer` agent, whose rules cover sourcing, page types, pinned ids and the definition of done. This skill decides what to write and in what order.
+Writes pages from the sources of truth, in the order a reader needs them. What to write comes from a role profile in `${CLAUDE_PLUGIN_ROOT}/profiles/`. The writing itself is done by the `astra-document:doc-writer` agent, whose rules cover sourcing, page types, pinned ids and the definition of done. This skill decides what to write and in what order.
 
 ## Steps
 
@@ -20,7 +20,7 @@ Writes pages from the sources of truth, in the order a reader needs them. What t
 
 5. Plan the set against the profile's `{#page-set}` and `{#order}`. Mark which pages exist, which are missing, and which existing pages mix types. Propose the plan and the order to the user in a short list, then proceed with the first page unless they object.
 
-6. For each page, spawn the `astraler-document:doc-writer` agent (Agent tool, `subagent_type: "astraler-document:doc-writer"`) and give it one page or one section: the page type, the profile folder and the shape to follow from its `page-templates.md`, the standard from step 3 if there is one, and the source locations from step 4. This holds for a single small page too: the agent carries the rules on sourcing, pinned ids, translation and the definition of done. Only if the agent cannot be spawned, read `${CLAUDE_PLUGIN_ROOT}/agents/doc-writer.md` and follow it yourself, and say so in your report. One page per hand-off keeps each page checked before the next starts. A hand-off covers the page in both languages: the original, then its translation.
+6. For each page, spawn the `astra-document:doc-writer` agent (Agent tool, `subagent_type: "astra-document:doc-writer"`) and give it one page or one section: the page type, the profile folder and the shape to follow from its `page-templates.md`, the standard from step 3 if there is one, and the source locations from step 4. This holds for a single small page too: the agent carries the rules on sourcing, pinned ids, translation and the definition of done. Only if the agent cannot be spawned, read `${CLAUDE_PLUGIN_ROOT}/agents/doc-writer.md` and follow it yourself, and say so in your report. One page per hand-off keeps each page checked before the next starts. A hand-off covers the page in both languages: the original, then its translation.
 
 7. When the agent reports a page done, run the check yourself before you report anything:
 
@@ -34,7 +34,7 @@ Writes pages from the sources of truth, in the order a reader needs them. What t
 
 9. When a batch is finished, gather every *(to confirm)* into the open-points page and tell the user how many points wait for a decision.
 
-10. If the config has `docsVersion`, doc-check warns `version-not-bumped` once pages changed since the last stamp. When the batch is ready to hand over, propose the new version to the user: major when an id or slug that others link to was changed or removed, minor when pages or requirements were added, patch for wording only. The repo's rules and the company standard on versions win over this default. After the user agrees, set `docsVersion`, add an entry to the file in `docsChangelog` when it is set, then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/version.mjs" stamp`. The stamp refuses changed pages under the old version, so do not try to stamp without a bump.
+10. If the config has `docsVersion`, doc-check warns `version-not-bumped` once pages changed since the last stamp. When the batch is ready to hand over, propose the new version to the user: major when an id or slug that others link to was changed or removed, minor when pages or requirements were added, patch for wording only. The repo's rules and the company standard on versions win over this default. After the user agrees, set `docsVersion`, add an entry to the file in `docsChangelog` when it is set, then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/version.mjs" stamp`. Stamp last: after doc-check is clean and the review is settled, since review fixes change pages. The stamp refuses changed pages under the version already stamped. If that version has not been handed over to anyone yet, ask the user, then re-stamp it with `stamp --amend` instead of bumping.
 
 ## Done when
 

@@ -8,11 +8,11 @@
 #   6. review gate (Codex cross-check) against a fake codex binary: modes, rounds, gate rules
 #   8. bilingual checks: hash scope, Vietnamese as the original, legacy config name, base URL /docs/
 #   7. more gate rules: a rejection that stands, the default limit of three rounds, a blocker first raised in the last round
-# Usage: tests/run.sh [workdir]   (default /tmp/astraler-document-test; reuses node_modules there)
+# Usage: tests/run.sh [workdir]   (default /tmp/astra-document-test; reuses node_modules there)
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PLUGIN="$ROOT/plugins/astraler-document"
-WORK="${1:-/tmp/astraler-document-test}"
+PLUGIN="$ROOT/plugins/astra-document"
+WORK="${1:-/tmp/astra-document-test}"
 REPO="$WORK/repo"
 fail=0
 ok()   { echo "  PASS  $1"; }
@@ -43,7 +43,7 @@ node -e 'const p=JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));
   && ok "the plugin declares no MCP server of its own" || bad "the plugin declares no MCP server of its own"
 grep -q 'astraler-knowledge@astraler-plugins' "$ROOT/README.md" && ok "README says to install astraler-knowledge for the company standard" || bad "README says to install astraler-knowledge"
 [ ! -e "$PLUGIN/tests" ] && [ ! -e "$PLUGIN/.claude" ] && ok "the installed folder carries no tests and no dev-session files" || bad "the installed folder carries no tests and no dev-session files"
-grep -q '"source": "./plugins/astraler-document"' "$ROOT/.claude-plugin/marketplace.json" && ok "the repo marketplace points at the plugin folder" || bad "the repo marketplace points at the plugin folder"
+grep -q '"source": "./plugins/astra-document"' "$ROOT/.claude-plugin/marketplace.json" && ok "the repo marketplace points at the plugin folder" || bad "the repo marketplace points at the plugin folder"
 v=$(node -p 'require(process.argv[1]).version' "$PLUGIN/.claude-plugin/plugin.json"); mv_=$(node -p 'require(process.argv[1]).plugins[0].version' "$ROOT/.claude-plugin/marketplace.json")
 [ "$v" = "$mv_" ] && grep -q "^## $v " "$ROOT/CHANGELOG.md" && ok "plugin.json, marketplace.json and CHANGELOG agree on version $v" || bad "versions agree (plugin $v, marketplace $mv_, or no CHANGELOG entry)"
 
@@ -59,7 +59,7 @@ fi
 
 echo "1. doc-init"
 node "$PLUGIN/scripts/init.mjs" --repo "$REPO" --title "Orders" --exclude "internal/**" \
-  --repo-url https://github.com/example/orders/blob/main --portless-name astraler-document-fixture $INSTALL > "$WORK/init.log" 2>&1 \
+  --repo-url https://github.com/example/orders/blob/main --portless-name astra-document-fixture $INSTALL > "$WORK/init.log" 2>&1 \
   && ok "init exits 0" || bad "init exits 0"
 has init.log "created astra-docs.config.json" "config file written"
 grep -q '"missing": "error"' "$REPO/astra-docs.config.json" && ok "init: a repo that has both languages starts with i18n.missing error" || bad "init: i18n.missing error"
@@ -738,6 +738,10 @@ node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/
 has check-14d.log '[version-not-bumped] astra-docs.config.json  1 page(s) changed since version 2.1.0 was stamped (reference/errors.md)' "the warning names the changed page"
 node "$PLUGIN/scripts/version.mjs" stamp --repo "$REPO" > "$WORK/version-stamp2.log" 2>&1; code=$?
 [ $code -eq 1 ] && ok "stamp refuses to re-stamp changed pages under the same version" || bad "stamp refuses without a bump (exit $code)"
+has version-stamp2.log 'or, if 2.1.0 has not been handed over yet, re-stamp it with --amend' "the refusal offers --amend for a version not handed over"
+node "$PLUGIN/scripts/version.mjs" stamp --amend --repo "$REPO" > "$WORK/version-amend.log" 2>&1 && has version-amend.log 'amended version 2.1.0: re-stamped with 1 changed page(s) (reference/errors.md); amendment 1' "stamp --amend re-stamps the same version and says so" || bad "stamp --amend re-stamps the same version"
+grep -q '"amended": 1' "$REPO/astra-docs.version.json" && ok "the stamp file counts amendments" || bad "the stamp file counts amendments"
+echo "Another sentence for 2.1.1." >> "$REPO/docs/reference/errors.md"; syncvi reference/errors.md
 setcfg docsVersion '"2.1.1"'; setcfg docsChangelog '"DOCS-CHANGELOG.md"'; printf '# Docs changelog\n\n## 2.1.0\n\nFirst.\n' > "$REPO/DOCS-CHANGELOG.md"
 node "$PLUGIN/scripts/version.mjs" stamp --repo "$REPO" > "$WORK/version-stamp3.log" 2>&1; code=$?
 [ $code -eq 1 ] && ok "stamp refuses when the changelog has no entry for the version" || bad "stamp refuses without a changelog entry (exit $code)"

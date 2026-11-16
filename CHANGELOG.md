@@ -11,6 +11,15 @@
 - Confluence channel, two-way. Confluence has no Mermaid and no MDX, so its pages are written for Confluence, not mirrored: a diagram or interactive part becomes a short summary plus a link to the same section on the online astra-docs site (or an image when there is no site). Edits made on Confluence come back as a change to review. When both sides changed a page, neither wins on its own: the user decides.
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
 
+## 0.8.0 (2026-11-16)
+
+The plugin is renamed `astra-document` (it was `astraler-document`). Commands are now `/astra-document:doc-init`, `/astra-document:doc-write` and so on, and the agents are `astra-document:doc-writer` and `astra-document:doc-reader`. Nothing else changes: the config file is still `astra-docs.config.json` and the site folder is still `astra-docs`.
+
+To move an installed project to the new name: `/plugin uninstall astraler-document@astraler-plugins`, `/plugin marketplace update astraler-plugins`, `/plugin install astra-document@astraler-plugins` (with the same `--scope` as before), then `doc-init --update`.
+
+- `version.mjs stamp --amend` re-stamps the version already stamped, for a set that has not been handed over yet: a review fix after the first stamp no longer forces a bump. It says how many pages changed, and the stamp file counts the amendments. A plain stamp still refuses changed pages under the same version and now points to `--amend`.
+- doc-write says to stamp last, after doc-check is clean and the review is settled.
+
 ## 0.7.0 (2026-11-16)
 
 A version for the documentation set, and a home page a human reader can start from.

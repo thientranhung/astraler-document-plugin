@@ -1,4 +1,4 @@
-# astraler-document
+# astra-document
 
 A Claude Code plugin for documenting a project for the people who read it: backend developers, designers, and more roles to come. It writes Diátaxis pages from the project's sources of truth (the code for a backend, the requirement documents and prototype for design), builds a Docusaurus 3 site in place from the repository's docs folder, and checks its own work with a harness: build, links, anchors, drift between docs and code, and a review of changed pages by a second model (OpenAI Codex).
 
@@ -10,10 +10,10 @@ From Astraler's marketplace (private repos: needs a GitHub account with access, 
 
 ```
 /plugin marketplace add thientranhung/astraler-plugins
-/plugin install astraler-document@astraler-plugins
+/plugin install astra-document@astraler-plugins
 ```
 
-To try a local checkout instead: `claude --plugin-dir plugins/astraler-document`, or `/plugin marketplace add <path of this repository>` and `/plugin install astraler-document@astraler-document`.
+To try a local checkout instead: `claude --plugin-dir plugins/astra-document`, or `/plugin marketplace add <path of this repository>` and `/plugin install astra-document@astra-document`.
 
 The site needs Node 20 or newer. `portless` is optional and gives the dev server a named URL.
 
@@ -21,25 +21,25 @@ For Astraler's company documentation standards, also install `astraler-knowledge
 
 ## Layout
 
-The plugin is the folder `plugins/astraler-document/` (skills, agents, scripts, profiles, site template); that folder is what gets installed. Tests and fixtures stay in `tests/` at the repo root.
+The plugin is the folder `plugins/astra-document/` (skills, agents, scripts, profiles, site template); that folder is what gets installed. Tests and fixtures stay in `tests/` at the repo root.
 
 ## The three main commands
 
 | Command | What it does |
 |---|---|
-| `/astraler-document:doc-init` | Reads the repo's rules, writes `astra-docs.config.json`, and scaffolds the site next to the existing docs folder. Pages stay where they are. |
-| `/astraler-document:doc-write <page or area>` | Takes stock of the code, plans the page set, and has the `doc-writer` agent write one page at a time from fixed page shapes. |
-| `/astraler-document:doc-check` | Lints the Markdown, builds the site, checks every link and anchor in the built HTML, runs drift checks when they are on, and ends with the Codex review of changed pages. Exit code 0 means clean. |
+| `/astra-document:doc-init` | Reads the repo's rules, writes `astra-docs.config.json`, and scaffolds the site next to the existing docs folder. Pages stay where they are. |
+| `/astra-document:doc-write <page or area>` | Takes stock of the code, plans the page set, and has the `doc-writer` agent write one page at a time from fixed page shapes. |
+| `/astra-document:doc-check` | Lints the Markdown, builds the site, checks every link and anchor in the built HTML, runs drift checks when they are on, and ends with the Codex review of changed pages. Exit code 0 means clean. |
 
 Three more:
 
 | Command | What it does |
 |---|---|
-| `/astraler-document:doc-drift` | Compares routes, environment variables and tables in the code with what the docs list. Off until configured. |
-| `/astraler-document:doc-review` | Sends changed pages to the Codex CLI, which checks them against the code without seeing the writer's notes. Each finding is then fixed, rejected with evidence, or escalated to a person. |
-| `/astraler-document:doc-reader-test` | Sends `doc-reader` agents through the docs, each as one role with one goal and no access to the code, and collects where they got stuck. |
+| `/astra-document:doc-drift` | Compares routes, environment variables and tables in the code with what the docs list. Off until configured. |
+| `/astra-document:doc-review` | Sends changed pages to the Codex CLI, which checks them against the code without seeing the writer's notes. Each finding is then fixed, rejected with evidence, or escalated to a person. |
+| `/astra-document:doc-reader-test` | Sends `doc-reader` agents through the docs, each as one role with one goal and no access to the code, and collects where they got stuck. |
 
-The scripts also run without Claude, from anywhere inside the target repo (`<plugin>` is the installed plugin folder, `plugins/astraler-document` in this repo):
+The scripts also run without Claude, from anywhere inside the target repo (`<plugin>` is the installed plugin folder, `plugins/astra-document` in this repo):
 
 ```bash
 node <plugin>/scripts/check.mjs     # the whole harness

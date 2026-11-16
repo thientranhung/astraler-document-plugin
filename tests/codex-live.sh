@@ -13,8 +13,8 @@
 # never reads that variable, so Codex reporting it is correct, not a false report.
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PLUGIN="$ROOT/plugins/astraler-document"
-REPO="${CODEX_LIVE_DIR:-/tmp/astraler-document-live}/repo"
+PLUGIN="$ROOT/plugins/astra-document"
+REPO="${CODEX_LIVE_DIR:-/tmp/astra-document-live}/repo"
 if [ "${1:-}" = "setup" ]; then
   rm -rf "$REPO"; mkdir -p "$(dirname "$REPO")"; cp -R "$ROOT/tests/fixture" "$REPO"; cp -R "$ROOT/tests/fixture-fixed/." "$REPO/"
   node "$PLUGIN/scripts/init.mjs" --repo "$REPO" --title Orders --exclude "internal/**" --no-install > /dev/null

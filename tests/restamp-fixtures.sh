@@ -3,7 +3,7 @@
 # page or the hash rule changes. Then plants the stale hash the broken fixture needs.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PLUGIN="$ROOT/plugins/astraler-document"
+PLUGIN="$ROOT/plugins/astra-document"
 V=astra-docs/i18n/vi/docusaurus-plugin-content-docs/current
 S="$(mktemp -d)"
 echo '{"source":"docs","siteDir":"astra-docs","exclude":["internal/**"]}' > "$S/astra-docs.config.json"

@@ -19,7 +19,7 @@ A reader test finds what the harness cannot: terms used before they are defined,
 
    Take the names (endpoint, screen, alert) from the docs themselves so the task is real for this project.
 
-3. Spawn one `astraler-document:doc-reader` agent per reader, all in one message so they run in parallel. Give each agent only this:
+3. Spawn one `astra-document:doc-reader` agent per reader, all in one message so they run in parallel. Give each agent only this:
    - its role and goal
    - the absolute path of the pages in the chosen language, and the excluded globs as paths it must skip
    - the language to report in (the user's language)

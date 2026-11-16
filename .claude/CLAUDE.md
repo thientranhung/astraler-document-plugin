@@ -1,6 +1,6 @@
-# astraler-document (repo phát triển plugin)
+# astra-document (repo phát triển plugin)
 
-Repo này là mã nguồn của Claude Code plugin `astraler-document`. Phiên mở ở đây là phiên **phát triển plugin**: không phải phiên viết tài liệu cho một project. Vai mặc định là Builder, mô tả đầy đủ ở `.claude/agents/builder.md` (đọc file đó khi mở phiên, hoặc chạy `claude --agent builder`).
+Repo này là mã nguồn của Claude Code plugin `astra-document`. Phiên mở ở đây là phiên **phát triển plugin**: không phải phiên viết tài liệu cho một project. Vai mặc định là Builder, mô tả đầy đủ ở `.claude/agents/builder.md` (đọc file đó khi mở phiên, hoặc chạy `claude --agent builder`).
 
 ## Plugin làm gì
 
@@ -14,9 +14,9 @@ Giúp một project ĐÃ CÓ CODE (backend là chính) có bộ tài liệu kỹ
 
 | Đường dẫn | Là gì |
 |---|---|
-| `plugins/astraler-document/` | Thư mục plugin (thứ được cài): `.claude-plugin/plugin.json`, `skills/`, `agents/`, `scripts/`, `profiles/`, `templates/`. Các đường dẫn dưới đây nằm trong thư mục này, trừ `tests/` và `CHANGELOG.md` |
-| `.claude-plugin/marketplace.json` | Marketplace cục bộ để thử (`source: "./plugins/astraler-document"`). Bản phát hành nằm trong marketplace `astraler-plugins` |
-| `skills/<tên>/SKILL.md` | Lệnh `/astraler-document:<tên>`: doc-init, doc-write, doc-check, doc-drift, doc-review, doc-reader-test |
+| `plugins/astra-document/` | Thư mục plugin (thứ được cài): `.claude-plugin/plugin.json`, `skills/`, `agents/`, `scripts/`, `profiles/`, `templates/`. Các đường dẫn dưới đây nằm trong thư mục này, trừ `tests/` và `CHANGELOG.md` |
+| `.claude-plugin/marketplace.json` | Marketplace cục bộ để thử (`source: "./plugins/astra-document"`). Bản phát hành nằm trong marketplace `astraler-plugins` |
+| `skills/<tên>/SKILL.md` | Lệnh `/astra-document:<tên>`: doc-init, doc-write, doc-check, doc-drift, doc-review, doc-reader-test |
 | `agents/` | Agent đi kèm plugin: `doc-writer`, `doc-reader` (người dùng plugin gọi, không phải Builder) |
 | `profiles/<vai>/` | Role profile: `profile.md` (bộ trang, thứ tự, đường đọc, nguồn sự thật, người đọc thử, kiểm so với gì) và `page-templates.md`; `profiles/common.md` là khuôn dùng chung; `scripts/profiles.mjs` kiểm và resolve |
 | `scripts/*.mjs` | Harness chạy bằng Node, gọi qua `${CLAUDE_PLUGIN_ROOT}`; `lib/util.mjs` dùng chung |
@@ -46,8 +46,8 @@ Nguồn gốc: rút từ site tài liệu của một dự án thật và hướ
 
 ```bash
 bash tests/run.sh                          # test toàn bộ, phải ALL PASS
-claude plugin validate . --strict && claude plugin validate plugins/astraler-document --strict   # marketplace và plugin
-claude --plugin-dir "$PWD/plugins/astraler-document" -p "..."  # nạp thử plugin trong một phiên thật (tốn ít token, dùng --model haiku)
+claude plugin validate . --strict && claude plugin validate plugins/astra-document --strict   # marketplace và plugin
+claude --plugin-dir "$PWD/plugins/astra-document" -p "..."  # nạp thử plugin trong một phiên thật (tốn ít token, dùng --model haiku)
 ```
 
 ## Luật của repo
@@ -65,4 +65,4 @@ claude --plugin-dir "$PWD/plugins/astraler-document" -p "..."  # nạp thử plu
 
 ## Phát hành
 
-Version ghi ở 3 chỗ phải khớp: `plugins/astraler-document/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, và entry `astraler-document` trong repo marketplace `thientranhung/astraler-plugins` (chỉ sửa entry của mình, cập nhật bảng README bên đó). Các bước: test và validate; đổi version; thêm mục CHANGELOG; commit; push; `claude plugin tag --push plugins/astraler-document` (tạo tag `astraler-document--vX.Y.Z`, kiểm plugin.json khớp marketplace; đây là tag mà `dependencies` của plugin khác dùng để chọn version); `gh release create astraler-document--vX.Y.Z --notes-file <mục changelog>`; sửa entry ở astraler-plugins, validate, commit, push. Các bản đến 0.6.1 có thêm tag cũ `vX.Y.Z`; giữ nguyên, không tạo thêm.
+Version ghi ở 3 chỗ phải khớp: `plugins/astra-document/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, và entry `astra-document` trong repo marketplace `thientranhung/astraler-plugins` (chỉ sửa entry của mình, cập nhật bảng README bên đó). Các bước: test và validate; đổi version; thêm mục CHANGELOG; commit; push; `claude plugin tag --push plugins/astra-document` (tạo tag `astra-document--vX.Y.Z`, kiểm plugin.json khớp marketplace; đây là tag mà `dependencies` của plugin khác dùng để chọn version); `gh release create astra-document--vX.Y.Z --notes-file <mục changelog>`; sửa entry ở astraler-plugins, validate, commit, push. Các bản đến 0.6.1 có thêm tag cũ `vX.Y.Z`; các bản 0.6.2 và 0.7.0 dùng tên cũ `astraler-document--vX.Y.Z` (plugin đổi tên thành astra-document từ 0.8.0); giữ nguyên, không tạo thêm.

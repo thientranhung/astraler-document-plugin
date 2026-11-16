@@ -1,4 +1,4 @@
-// Loads astra-docs.config.json (the one config file of the astraler-document plugin).
+// Loads astra-docs.config.json (the one config file of the astra-document plugin).
 // Used by the Docusaurus site and by the plugin's check/drift scripts, so both agree on
 // what the source directory is and which pages are excluded. Node builtins only.
 import fs from 'node:fs';

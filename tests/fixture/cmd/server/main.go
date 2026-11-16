@@ -1,4 +1,4 @@
-// Fixture service for the astraler-document plugin tests. It is read, never compiled.
+// Fixture service for the astra-document plugin tests. It is read, never compiled.
 package main
 
 import (
