@@ -11,7 +11,19 @@
 - Confluence channel, two-way. Confluence has no Mermaid and no MDX, so its pages are written for Confluence, not mirrored: a diagram or interactive part becomes a short summary plus a link to the same section on the online astra-docs site (or an image when there is no site). Edits made on Confluence come back as a change to review. When both sides changed a page, neither wins on its own: the user decides.
 - Portal: a check that the design system uses only declared design tokens, once a project has tokens (no format chosen yet).
 - Term map: show a term's definition when the reader hovers over its link, and link terms on the site without writing the link in the Markdown. Not built: links written in the Markdown reach every channel, and no reader has asked for hover yet.
+- Term map: read a glossary kept as a table (`| Term | Meaning |`) as terms. Needs a row id per term that the Vietnamese row shares, which touches the site's row ids and the translation checks; the glossary shape with one heading per term works today.
+- Term map: one line per page in doc-check output instead of one per term, when a large set has thousands of `term-unlinked` warnings.
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
+
+## 0.14.0 (2026-11-16)
+
+From the first use of the term map on a large set.
+
+- `terms.ignore`: per term, phrases in which the word has another sense (`{ "release": ["first release"] }`). A use inside one does not count as a use of the term. A key that is no term, or a phrase that does not contain its term, fails the check (`term-target`).
+- New warning `term-table`: a glossary page in `terms.from` with a table of terms directly under a heading. The rows are not read as terms, and the heading is no longer taken for one.
+- A trailing parenthesis in a glossary heading (`### Payout run (batch)`) is not part of the term, so prose that says "payout run" matches.
+- `term-unlinked` comes once per page and definition, also when the definition has two names (a heading and a `map` alias).
+- A term linked by site URL (`/concepts/glossary/#tab`) still counts as unlinked, since that link leads a Vietnamese reader to the English page; the warning now says so and names the file path to link. doc-writer states the rule.
 
 ## 0.13.1 (2026-11-16)
 

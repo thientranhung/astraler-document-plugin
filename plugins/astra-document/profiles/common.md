@@ -57,7 +57,7 @@ One heading per term, pinned, so each term has its own anchor and the term map (
 The payouts sent to the bank together, once a day. Vietnamese: lô quyết toán. In code: `SettlementBatch`.
 ```
 
-The Vietnamese glossary pins the same ids on its translated headings (`### Lô quyết toán {#settlement-batch}`). A glossary written as a table gives no anchor per term; list such terms in `terms.map` instead, or move them to headings. Short codes defined in a code table (a rule id in the first cell) get their row id as anchor when they match `rowIdPattern`.
+The Vietnamese glossary pins the same ids on its translated headings (`### Lô quyết toán {#settlement-batch}`). A glossary written as a table gives no anchor per term, and doc-check warns about it (`term-table`); move the terms to headings, or list them in `terms.map`. A parenthesis at the end of the heading (`### Payout run (batch) {#payout-run}`) is not part of the term; other names for the term go in `terms.map`. Short codes defined in a code table (a rule id in the first cell) get their row id as anchor when they match `rowIdPattern`.
 
 ## Changelog (reference)
 

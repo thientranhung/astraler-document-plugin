@@ -1047,6 +1047,36 @@ setcfg terms '{"from":["concepts/terms.md"]}'
 node "$PLUGIN/scripts/terms.mjs" --repo "$REPO" > "$WORK/terms-group.log" 2>&1
 hasnt terms-group.log 'uses "codes"' "a heading that groups glossary entries is not a term"
 has terms-group.log 'docs/concepts/notes.md:8  uses "batch window"' "the entries under it are"
+# A word with a second meaning: "release" (a held payout sent) also appears in "first release" (of the app).
+printf -- '---\ntitle: Terms\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\n## Payouts {#payouts}\n\n### Release {#release}\n\nA held payout is sent.\n\n### Payout run (batch) {#payout-run}\n\nThe nightly job.\n' > "$REPO/docs/concepts/terms.md"; syncvi concepts/terms.md
+printf -- '---\ntitle: Notes\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\nThe first release of the app came in May.\n\nAfter review, staff release the payout. The payout run starts at midnight.\n\nSee the [payout run](/concepts/terms/#payout-run).\n' > "$REPO/docs/concepts/notes.md"
+printf -- '---\ntitle: History\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\nThe First Release of the app came in May.\n' > "$REPO/docs/concepts/history.md"; syncvi concepts/notes.md concepts/history.md
+setcfg terms '{"from":["concepts/terms.md"],"ignore":{"release":["first release"]}}'
+node "$PLUGIN/scripts/terms.mjs" --repo "$REPO" > "$WORK/terms-ignore.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "terms.ignore is accepted (exit 0)" || { bad "terms.ignore is accepted (exit $code)"; cat "$WORK/terms-ignore.log"; }
+has terms-ignore.log 'docs/concepts/notes.md:10  uses "release"' "a use inside an ignored phrase does not count; the next use does"
+hasnt terms-ignore.log 'docs/concepts/history.md' "a page with the term only inside an ignored phrase has no warning, whatever the case"
+has terms-ignore.log 'uses "payout run" with no link' "a trailing parenthesis is not part of the term"
+has terms-ignore.log 'links to it by site URL (/concepts/terms/#payout-run); link the file path (terms.md#payout-run)' "a link by site URL is named, with the file path to use"
+setcfg terms '{"from":["concepts/terms.md"],"ignore":{"relase":["first release"],"release":["first edition"]}}'
+node "$PLUGIN/scripts/terms.mjs" --repo "$REPO" > "$WORK/terms-ignore2.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "a wrong terms.ignore fails (exit 1)" || bad "a wrong terms.ignore fails (exit $code)"
+has terms-ignore2.log 'terms.ignore names "relase", which is not a term' "an ignore key that is no term is reported"
+has terms-ignore2.log 'terms.ignore "release": "first edition" does not contain the term' "an ignored phrase without its term is reported"
+setcfg terms '{"from":["concepts/terms.md"],"map":{"PR":"concepts/terms.md#payout-run"}}'
+printf -- '---\ntitle: Notes\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\nThe PR job and the payout run.\n' > "$REPO/docs/concepts/notes.md"; syncvi concepts/notes.md
+node "$PLUGIN/scripts/terms.mjs" --repo "$REPO" > "$WORK/terms-alias.log" 2>&1
+[ "$(grep -c 'docs/concepts/notes.md:8' "$WORK/terms-alias.log")" = 1 ] && ok "two names for one definition give one warning per page" || { bad "two names for one definition give one warning per page"; cat "$WORK/terms-alias.log"; }
+# A glossary kept as tables under pinned group headings: the group headings are not terms, and the writer is told.
+printf -- '---\ntitle: Terms\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\n## Payouts {#payouts}\n\n| Term | Meaning |\n|---|---|\n| Release | A held payout is sent |\n| Payout run | The nightly job |\n\n## Errors {#errors}\n\n| Code | Meaning |\n|---|---|\n| ERR-1 | Bad input |\n\n## Hold window {#hold-window}\n\nThe days a payout waits.\n\n| Day | Rule |\n|---|---|\n| 1 | Wait |\n' > "$REPO/docs/concepts/terms.md"; syncvi concepts/terms.md
+printf -- '---\ntitle: Notes\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\nPayouts wait for the hold window.\n' > "$REPO/docs/concepts/notes.md"; syncvi concepts/notes.md
+setcfg terms '{"from":["concepts/terms.md"]}'
+node "$PLUGIN/scripts/terms.mjs" --repo "$REPO" > "$WORK/terms-table.log" 2>&1
+has terms-table.log 'warning: [term-table] docs/concepts/terms.md:10  the table under "Payouts" lists terms that are not read as terms' "a table of terms under a heading is named"
+hasnt terms-table.log 'uses "Payouts"' "and that heading is not taken as a term"
+hasnt terms-table.log 'under "Errors"' "a code table is not a table of terms"
+hasnt terms-table.log 'under "Hold window"' "a term whose definition goes on to a table is still a term"
+has terms-table.log 'uses "hold window"' "and is matched"
 rm -rf "$REPO/docs/concepts" "$REPO/$VI/concepts"
 setcfg terms 'null'
 node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-21c.log" 2>&1
