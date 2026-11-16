@@ -60,6 +60,7 @@ Each step prints a `== <step>: ok` or `== <step>: N problem(s)` line; each role 
 | `translation-codes` | A code (`ERR-12`) in the original is missing from the translation | Put the code back; codes are never translated |
 | `translation-markers` | The English page and the Vietnamese page mark a different number of open points | Mark each open point in both: *(to confirm* in English and *(cần chốt* in Vietnamese, then `)` or a note after `;`, `:`, `,` or a space |
 | `translation-link` | A Vietnamese page links into the English site | Link to the page file with the same relative link as the original |
+| `admonition-title` | An admonition written `:::note Title` (Docusaurus 2): Docusaurus 3 prints the line as text, and the build passes | Write `:::note[Title]` and put the body on the lines below |
 | `term-target` | A `terms.map` entry points to a page that does not exist, or to an anchor the page lacks in one language | Correct the target, or pin the anchor on the defining page in both languages |
 | `term-unlinked` (warning) | A page uses a term or code from the term map with no link to its definition | Link the first use on the page to the definition (doc-writer, formatting) |
 | `translation-category` (warning) | Sidebar category labels read the same in Vietnamese as in English | Add the Vietnamese labels to `<siteDir>/i18n/vi/docusaurus-plugin-content-docs/current.json` by hand (doc-write step 9). A label that is the same word in both languages gets an entry with that word, and the warning stops |

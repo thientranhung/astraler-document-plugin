@@ -942,6 +942,8 @@ cp "$REPO/astra-docs.config.json" "$WORK/config.before-18"
 setcfg i18n '{"source":"en","missing":"warn","base":"HEAD"}'
 setcfg portal '{"home":"/portal/","parts":[{"id":"docs","title":"Docs","href":"/docs/","status":"ready"}]}'
 mkdir -p "$REPO/docs/ops"; printf -- '---\ntitle: Only in English\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\nNot translated yet. See [error codes](../reference/errors.md#codes) and [the API](../reference/api.md).\n' > "$REPO/docs/ops/only-en.md"
+printf -- '---\ntitle: Incident\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\nA dated page.\n' > "$REPO/docs/ops/2026-07-03-incident.md"
+printf -- '---\ntitle: Contract\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\nA numbered page.\n' > "$REPO/docs/ops/01-contract.md"
 G add -A > /dev/null; G commit -qm "an English-only page"
 node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-review > "$WORK/check-18.log" 2>&1; code=$?
 [ $code -eq 0 ] && ok "a site still being translated builds clean" || { bad "a site still being translated builds clean (exit $code)"; grep -E '^  \[' "$WORK/check-18.log" | head -5; }
@@ -951,7 +953,9 @@ hasnt repo/astra-docs/build/vi/reference/errors/index.html 'chưa được dịc
 grep -qE 'href="?/docs/vi/reference/errors/#codes"?' "$REPO/astra-docs/build/vi/ops/only-en/index.html" && ok "an untranslated page links to a translated page under /vi/" || { bad "an untranslated page links to a translated page under /vi/"; grep -o 'href=[^ >]*errors[^ >]*' "$REPO/astra-docs/build/vi/ops/only-en/index.html"; }
 hasnt check-18.log 'build-warning' "no unresolved Markdown link warning from the fallback page"
 hasnt check-18.log 'broken-link' "and no broken link"
-grep -qE '<a href="?\.\./\.\./\.\./ops/only-en/"?[^>]*>Xem bản tiếng Anh' "$REPO/astra-docs/build/vi/ops/only-en/index.html" && ok "the note links to the English page" || { bad "the note links to the English page"; grep -o 'translation-fallback.\{0,400\}' "$REPO/astra-docs/build/vi/ops/only-en/index.html"; }
+grep -qE '<a href="?/docs/ops/only-en/"?[^>]*>Xem bản tiếng Anh' "$REPO/astra-docs/build/vi/ops/only-en/index.html" && ok "the note links to the English page" || { bad "the note links to the English page"; grep -o 'translation-fallback.\{0,400\}' "$REPO/astra-docs/build/vi/ops/only-en/index.html"; }
+grep -qE '<a href="?/docs/ops/2026-07-03-incident/"?[^>]*>Xem bản tiếng Anh' "$REPO/astra-docs/build/vi/ops/2026-07-03-incident/index.html" && ok "on a page named with a date, the link keeps the date (the page's real URL)" || bad "on a page named with a date, the link keeps the date"
+grep -qE '<a href="?/docs/ops/contract/"?[^>]*>Xem bản tiếng Anh' "$REPO/astra-docs/build/vi/ops/contract/index.html" && ok "on a page with a number prefix, the link drops the prefix as the site does" || bad "on a page with a number prefix, the link drops the prefix as the site does"
 hasnt check-18.log 'translation-link' "the note's link to the English page is not a translation slip"
 has check-18.log 'warning: [translation-category] astra-docs/i18n/vi/docusaurus-plugin-content-docs/current.json' "sidebar category labels that read the same in both languages are warned about"
 has check-18.log 'explanation' "the warning names the labels"
@@ -1059,6 +1063,29 @@ hasnt i18n-21b.log 'ops/tables.md' "a translation pinned to the id Docusaurus gi
 sed -i '' 's/{#review_run-table-append-only-new}/{#reviewrun-table-append-only-new}/' "$REPO/$VI/ops/tables.md"
 node "$PLUGIN/scripts/i18n.mjs" status --repo "$REPO" > "$WORK/i18n-21c.log" 2>&1
 has i18n-21c.log 'review_run-table-append-only-new' "a pin without the underscore is reported, naming the id Docusaurus gives"
+node --input-type=module -e "
+import { headingText } from '$PLUGIN/scripts/i18n.mjs';
+import { pagePath } from '$PLUGIN/templates/site/src/site-config.mjs';
+import fs from 'node:fs';
+console.log('heading', headingText('Values in [\\\`product/thresholds.md\\\`](product/thresholds.md)'));
+const f = '$WORK/pp.md'; fs.writeFileSync(f, '---\\ntitle: x\\n---\\n');
+for (const d of ['findings/2026-07-03-rank.md', 'dc/DC-X-001.md', '01-start/02-intro.md', 'guides/guides.md', 'v/1.2-notes.md']) console.log('path', d, pagePath(f, d));
+" > "$WORK/paths-21b.log" 2>&1
+has paths-21b.log 'heading Values in product/thresholds.md' "a heading's link counts once, by its text"
+has paths-21b.log 'path findings/2026-07-03-rank.md /findings/2026-07-03-rank/' "a page URL keeps a date at the start of the file name"
+has paths-21b.log 'path dc/DC-X-001.md /dc/DC-X-001/' "and a number at its end"
+has paths-21b.log 'path 01-start/02-intro.md /start/intro/' "and drops number prefixes, as the site does"
+has paths-21b.log 'path guides/guides.md /guides/' "a file named like its folder is the folder's page"
+has paths-21b.log 'path v/1.2-notes.md /v/1.2-notes/' "a version at the start stays"
+rm -rf "$REPO/docs/ops" "$REPO/$VI/ops"
+
+echo "21c. Docusaurus 2 admonition titles"
+mkdir -p "$REPO/docs/ops" "$REPO/$VI/ops"
+printf -- '---\ntitle: Filters\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\n:::note Pre-filter\nRuns first.\n:::\n\n:::tip[Fine]\nA v3 title.\n:::\n\n:::caution\nNo title.\n:::\n\n```md\n:::note In a code block\n```\n' > "$REPO/docs/ops/filters.md"; syncvi ops/filters.md
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-21c.log" 2>&1; code=$?
+[ $code -eq 1 ] && has check-21c.log '[admonition-title] docs/ops/filters.md:8  ":::note Pre-filter" is Docusaurus 2 syntax' "a Docusaurus 2 admonition title fails the check" || bad "a Docusaurus 2 admonition title fails the check (exit $code)"
+hasnt check-21c.log 'filters.md:12' "a bracketed title passes"
+hasnt check-21c.log 'In a code block' "an admonition inside a code block is not read"
 rm -rf "$REPO/docs/ops" "$REPO/$VI/ops"
 
 echo "22. translation coverage by sidebar group, reading-path pages first"

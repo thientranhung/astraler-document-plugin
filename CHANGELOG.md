@@ -13,6 +13,13 @@
 - Term map: show a term's definition when the reader hovers over its link, and link terms on the site without writing the link in the Markdown. Not built: links written in the Markdown reach every channel, and no reader has asked for hover yet.
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
 
+## 0.13.1 (2026-11-16)
+
+- Fixed: the "Xem bản tiếng Anh" link on an untranslated Vietnamese page was built from the file name, so a page named with a date (`2026-07-03-incident.md`) or another number got a broken link. The note now comes from a theme component (`src/theme/DocItem/Content`) that takes the link from the page's own URL. The site's remark plugin for the note is gone. Run `doc-init --update`.
+- Fixed: page URLs computed by the plugin (links from untranslated pages to translated ones, `url` in `requirements.json`) follow the docs plugin's rules: a date or version at the start of a file name stays, `id` and a relative `slug` in the frontmatter count, and a file named like its folder is the folder's page.
+- New lint rule `admonition-title`: an admonition written `:::note Title` (Docusaurus 2 syntax) fails the check, since Docusaurus 3 prints that line as text and the build passes. doc-writer now states the v3 form, `:::note[Title]` with the body below.
+- Fixed: the translation check gave a heading that holds a link the wrong id, counting the link text and its URL. The link now counts once, by its text, as on the site.
+
 ## 0.13.0 (2026-11-16)
 
 From the first weeks on a backend and dashboard project.

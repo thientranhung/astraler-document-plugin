@@ -8,7 +8,6 @@ import { createRequire } from 'node:module';
 import { themes as prismThemes } from 'prism-react-renderer';
 import { loadConfig } from './src/site-config.mjs';
 import remarkRepoLinks from './src/remark-repo-links.mjs';
-import remarkFallbackBanner from './src/remark-fallback-banner.mjs';
 import rehypeRowIds from './src/rehype-row-ids.mjs';
 import exportMarkdown from './src/plugin-export-md.mjs';
 import { portalNavItems, portalHomes } from './src/portal.mjs';
@@ -52,7 +51,13 @@ const config = {
   },
   staticDirectories: ['static', '.md-export'],
   // portalHome is read by src/theme/Logo: the navbar's site name leads to Portal Home when the portal has one.
-  customFields: { copyPage: true, portalHome: portalHomes(cfg) },
+  // fallback: the note on Vietnamese pages still shown in English (src/theme/DocItem/Content), while English
+  // is the original. viDir tells a translated page (its source is in the Vietnamese folder) from one that is not.
+  customFields: {
+    copyPage: true,
+    portalHome: portalHomes(cfg),
+    fallback: cfg.i18n.source === 'en' && cfg.i18n.fallbackBanner !== false ? { baseUrl: cfg.baseUrl, viDir: 'i18n/vi/docusaurus-plugin-content-docs/' } : null,
+  },
   presets: [
     [
       'classic',
@@ -79,7 +84,6 @@ const config = {
           exclude: cfg.excludeAll,
           beforeDefaultRemarkPlugins: [[remarkRepoLinks, { cfg, isExcluded, locale }]],
           // A note on Vietnamese pages that are still the English original (see the file).
-          remarkPlugins: [[remarkFallbackBanner, { cfg, locale }]],
           rehypePlugins: [[rehypeRowIds, { pattern: cfg.rowIdPattern, numbered: cfg.numberedRowIds }]],
         },
         blog: false,

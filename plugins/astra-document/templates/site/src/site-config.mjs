@@ -165,12 +165,23 @@ export function classifyLink(cfg, isExcluded, fromFile, url) {
 }
 
 // URL path (without baseUrl) of a docs page, for linking to a page that has no translation yet:
-// Docusaurus still serves it under the other language with the original's text.
+// Docusaurus still serves it under the other language with the original's text. Follows the docs plugin's
+// own rules (slug.js, numberPrefix.js): "slug" from the frontmatter, absolute or relative to the folder;
+// else "id" or the file name; a number prefix ("01-intro") is dropped, a date or version ("2026-07-03-x",
+// "1.2-x") is not; index, README or a file named like its folder is the folder's page.
+const IGNORED_PREFIX = /^\d+[-_.]\d+/;
+const NUMBER_PREFIX = /^(?<n>\d+)\s*[-_.]+\s*(?<rest>[^-_.\s].*)$/;
+export const stripNumberPrefix = (name) => (IGNORED_PREFIX.test(name) ? name : NUMBER_PREFIX.exec(name)?.groups.rest ?? name);
 export function pagePath(file, docPath) {
   const m = /^---\n([\s\S]*?)\n---/.exec(fs.readFileSync(file, 'utf8'));
-  const slug = m && /^slug:\s*(\S+)/m.exec(m[1]);
-  if (slug) return `/${slug[1].replace(/^['"]|['"]$/g, '').replace(/^\/+|\/+$/g, '')}/`.replace('//', '/');
-  const parts = docPath.replace(/\.mdx?$/, '').split('/').map((s) => s.replace(/^\d+[-_.]\s*/, ''));
-  if (/^(index|readme)$/i.test(parts[parts.length - 1])) parts.pop();
-  return `/${parts.join('/')}${parts.length ? '/' : ''}`;
+  const fm = (key) => { const x = m && new RegExp(`^${key}:\\s*(.+?)\\s*$`, 'm').exec(m[1]); return x ? x[1].replace(/^['"]|['"]$/g, '') : undefined; };
+  const segs = docPath.replace(/\.mdx?$/, '').split('/');
+  const fileName = segs.pop();
+  const dirSlug = segs.length ? `/${segs.map(stripNumberPrefix).join('/')}/` : '/';
+  const slug = fm('slug');
+  const clean = (p) => `/${p.replace(/^\/+|\/+$/g, '')}/`.replace('//', '/');
+  if (slug && slug.startsWith('/')) return clean(slug);
+  if (!slug && ['index', 'readme', (segs[segs.length - 1] || '').toLowerCase()].includes(fileName.toLowerCase())) return dirSlug;
+  const base = slug ?? fm('id') ?? stripNumberPrefix(fileName);
+  return clean(path.posix.normalize(`${dirSlug}${base}`));
 }

@@ -13,6 +13,8 @@
 //                      translation the same)
 //   runbook-sections   a page with "type: runbook" lacks one of the sections {#symptom} {#check} {#fix}
 //                      {#escalate}: an operator on call needs all four
+//   admonition-title   ":::note Title" (Docusaurus 2): Docusaurus 3 prints the line as text; the title goes in
+//                      brackets, ":::note[Title]", with the body on the lines below
 //   translation-link   a Vietnamese page links to the site by full URL without /vi/, so the reader
 //                      lands on the English page
 // Both language folders are linted; a problem is reported on the file it is in.
@@ -69,6 +71,9 @@ export function lint(cfg, isExcluded) {
         group.push({ n: l.n, pinned: Boolean(pin), text: key });
         headings.set(key, group);
       }
+
+      const adm = /^\s*(:{3,})\s*(note|tip|info|caution|warning|danger|important|success|secondary)[ \t]+([^\s[{].*?)\s*$/.exec(l.raw);
+      if (adm) add('admonition-title', l.n, `"${adm[1]}${adm[2]} ${adm[3]}" is Docusaurus 2 syntax: Docusaurus 3 prints it as text and the build does not warn. Write ${adm[1]}${adm[2]}[${adm[3]}] and put the body on the lines below`);
 
       for (const m of l.prose.matchAll(/<\/?([A-Za-z][A-Za-z0-9-]*)(?=[\s>/])[^<>]*>/g)) {
         const tag = m[1];

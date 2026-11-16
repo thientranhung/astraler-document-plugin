@@ -163,7 +163,7 @@ doc-check fails when the two drift apart:
 | `translation-link` | A Vietnamese page links into the English site |
 | `translation-category` (warning) | Sidebar category labels read the same in Vietnamese as in English; their translations go in `<siteDir>/i18n/vi/docusaurus-plugin-content-docs/current.json` |
 
-While English is the original, a Vietnamese page that has no translation yet is built from the English text with a short note at the top saying so, and a link to the same page on the English site (`i18n.fallbackBanner`, on by default).
+While English is the original, a Vietnamese page that has no translation yet is built from the English text with a short note at the top saying so, and a link to the same page on the English site, taken from the page's own URL (`i18n.fallbackBanner`, on by default). The site template overrides `src/theme/DocItem/Content` for this note.
 
 While pages are missing a translation, doc-check prints the coverage per sidebar group (`guides 3/20, reference 10/40`) and lists the pages linked from the "Read by role" section of the home page (the whole home page when it has none) that are not translated yet, so the reading paths can be translated first. `node <plugin>/scripts/i18n.mjs coverage [--pages <globs>] [--json]` lists every page that needs a translation (`missing` or `stale`), reading-path pages first; doc-write uses it to translate a folder in one batch.
 

@@ -72,9 +72,10 @@ function makeSlugger(cfg) {
 // the URL, emphasis markers dropped, code spans kept as written (an underscore in `review_run` stays,
 // as it does in Docusaurus; only an underscore that marks emphasis goes).
 export function headingText(raw) {
-  return raw.split(/(`+[^`]*`+)/).map((part, i) => {
+  // Links first: their text may hold a code span ([`a_b.md`](a_b.md)).
+  return raw.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').split(/(`+[^`]*`+)/).map((part, i) => {
     if (i % 2) return part.replace(/^`+|`+$/g, '');
-    return part.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*/g, '')
+    return part.replace(/\*/g, '')
       .replace(/(^|[^\p{L}\p{N}])_+(?=\S)/gu, '$1').replace(/(\S)_+(?=[^\p{L}\p{N}]|$)/gu, '$1');
   }).join('').trim();
 }

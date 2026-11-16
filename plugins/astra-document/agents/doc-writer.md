@@ -45,7 +45,7 @@ Formatting carries meaning, so a reader can pick out what to click, what a word 
 - Project terms from the glossary in italic, linked to their entry on the first use on each page: a *[settlement batch](../reference/glossary.md#settlement-batch)*. Later uses on the page are plain italic. With `terms` in the config, doc-check warns about a term or code used with no link to its definition (`term-unlinked`).
 - Actors (roles and systems) written one way every time, as the PRD or the glossary names them, linked on first use on each page to where they are defined.
 - Code, commands, env vars, paths, table, column and field names, and values in code spans: `PAYOUT_LIMIT`, `orders.status`.
-- Warnings, preconditions and side effects in an admonition (`:::caution`, `:::note`, `:::warning`), not inside a paragraph.
+- Warnings, preconditions and side effects in an admonition (`:::caution`, `:::note`, `:::warning`), not inside a paragraph. The site is Docusaurus 3: a title goes in brackets, `:::note[Pre-filter]`, and the body starts on the next line; close with `:::` on its own line. The Docusaurus 2 form `:::note Pre-filter` is printed as text (doc-check: `admonition-title`).
 - Nothing else is bold: not for emphasis, not as a label at the start of a paragraph or list item.
 
 Two languages
