@@ -8,6 +8,9 @@
 //   link-missing       relative link whose target file does not exist (in the page's own language)
 //   link-folder        relative link to a folder of the docs that has no index page: the folder exists on
 //                      disk but the site has no page at that address
+//   home-roles         (warning, checkHome) the home page (slug: /) has no "Read by role" section ({#read-by-role}), so a human reader
+//                      has no way in (checked in the source language; i18n.mjs keeps the ids of the
+//                      translation the same)
 //   translation-link   a Vietnamese page links to the site by full URL without /vi/, so the reader
 //                      lands on the English page
 // Both language folders are linted; a problem is reported on the file it is in.
@@ -97,4 +100,25 @@ export function lint(cfg, isExcluded) {
     }
   }
   return problems;
+}
+
+// Warnings, not problems: a home page may point readers to a separate reading-paths page instead.
+export function checkHome(cfg, isExcluded) {
+  const warnings = [];
+  const src = cfg.i18n.source;
+  const dir = cfg.localeDirs[src];
+  // The home page: slug: /, or a root index or README without a slug of its own (Docusaurus serves it at /).
+  // No home page at all is reported on the build as no-home.
+  const homes = publishedPages(cfg, isExcluded, dir).filter((rel) => {
+    const slug = parsePage(fs.readFileSync(path.join(dir, rel), 'utf8')).frontmatter.slug;
+    return slug === '/' || (slug === undefined && /^(index|README)\.mdx?$/i.test(rel));
+  });
+  for (const rel of homes) {
+    const file = path.join(dir, rel);
+    const { body } = parsePage(fs.readFileSync(file, 'utf8'));
+    if (!body.some((l) => !l.code && /^#{2,3}\s.*\{#read-by-role\}\s*$/.test(l.raw))) {
+      warnings.push({ rule: 'home-roles', file: toPosix(path.relative(cfg.repoRoot, file)), message: 'the home page (slug: /) has no "Read by role" section ({#read-by-role}); add one with a reading path per role (profiles/common.md), unless the page already sends each role to its reading path' });
+    }
+  }
+  return warnings;
 }

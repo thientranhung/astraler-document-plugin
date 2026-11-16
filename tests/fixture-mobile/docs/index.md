@@ -7,3 +7,9 @@ owner: app team
 ---
 
 Home.
+
+## Read by role {#read-by-role}
+
+| Role | Path |
+|---|---|
+| Anyone new | Start with this page |

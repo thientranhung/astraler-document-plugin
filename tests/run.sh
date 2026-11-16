@@ -709,6 +709,50 @@ has check-13c.log '[link-folder] docs/services/b/tests/b.md' "lint reports a lin
 has check-13c.log 'design-empty/' "the problem names the folder"
 rm -rf "$REPO/docs/services" "$REPO/$VI/services" "$REPO/docs/design-empty"
 
+echo "14. home page, docs version"
+cp "$REPO/docs/index.md" "$WORK/index.saved"
+sed -i '' 's/^## Read by role {#read-by-role}$/## Paths/' "$REPO/docs/index.md"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-14a.log" 2>&1; code=$?
+has check-14a.log 'warning: [home-roles] docs/index.md  the home page (slug: /) has no "Read by role" section' "a home page without Read by role is a warning that names the page"
+hasnt check-14a.log '[home-roles] docs/index.md:' "home-roles is not counted as a problem"
+grep -v '^slug: /$' "$REPO/docs/index.md" > "$WORK/index.noslug"; cp "$WORK/index.noslug" "$REPO/docs/index.md"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-14b.log" 2>&1
+has check-14b.log 'warning: [home-roles] docs/index.md' "a root index.md without slug is the home page too"
+cp "$WORK/index.saved" "$REPO/docs/index.md"
+setcfg docsVersion '"2.1.0"'; setcfg docsStatus '"draft"'
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" > "$WORK/check-14c.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "a site with docsVersion builds clean" || { bad "a site with docsVersion builds clean (exit $code)"; grep -E '^  \[' "$WORK/check-14c.log" | head -5; }
+has repo/astra-docs/build/index.html 'title="Docs version 2.1.0 (draft)">v2.1.0 · draft</span>' "the English navbar shows the version and status"
+has repo/astra-docs/build/vi/index.html 'Phiên bản tài liệu 2.1.0 (draft)' "the Vietnamese site labels the version in Vietnamese"
+has repo/astra-docs/build/index.html 'Docs version 2.1.0 (draft)</div>' "the footer shows the version"
+has repo/astra-docs/build/llms.txt 'Docs version: 2.1.0 (draft)' "llms.txt carries the version"
+has repo/astra-docs/build/vi/llms-full.txt 'Phiên bản tài liệu: 2.1.0 (draft)' "llms-full.txt carries the version in its head block"
+has check-14c.log '== llms: ok' "the version head block is not counted as a page"
+has check-14c.log '== version: ok (2.1.0 draft; not stamped)' "doc-check has a version section"
+has check-14c.log 'warning: [version-unstamped]' "an unstamped version is a warning"
+node "$PLUGIN/scripts/version.mjs" stamp --repo "$REPO" > "$WORK/version-stamp.log" 2>&1 && ok "stamp records the version" || { bad "stamp records the version"; cat "$WORK/version-stamp.log"; }
+[ -f "$REPO/astra-docs.version.json" ] && ok "the stamp file sits beside the config" || bad "the stamp file sits beside the config"
+echo "A sentence for version 2.1.1." >> "$REPO/docs/reference/errors.md"; syncvi reference/errors.md
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-14d.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "a changed page without a bump only warns" || bad "a changed page without a bump only warns (exit $code)"
+has check-14d.log '[version-not-bumped] astra-docs.config.json  1 page(s) changed since version 2.1.0 was stamped (reference/errors.md)' "the warning names the changed page"
+node "$PLUGIN/scripts/version.mjs" stamp --repo "$REPO" > "$WORK/version-stamp2.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "stamp refuses to re-stamp changed pages under the same version" || bad "stamp refuses without a bump (exit $code)"
+setcfg docsVersion '"2.1.1"'; setcfg docsChangelog '"DOCS-CHANGELOG.md"'; printf '# Docs changelog\n\n## 2.1.0\n\nFirst.\n' > "$REPO/DOCS-CHANGELOG.md"
+node "$PLUGIN/scripts/version.mjs" stamp --repo "$REPO" > "$WORK/version-stamp3.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "stamp refuses when the changelog has no entry for the version" || bad "stamp refuses without a changelog entry (exit $code)"
+has version-stamp3.log 'DOCS-CHANGELOG.md has no entry for 2.1.1' "the refusal names the changelog"
+printf '\n## 2.1.1\n\nWording.\n' >> "$REPO/DOCS-CHANGELOG.md"
+node "$PLUGIN/scripts/version.mjs" stamp --repo "$REPO" > /dev/null 2>&1 && ok "after a bump and a changelog entry, stamp succeeds" || bad "stamp after a bump"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-14e.log" 2>&1
+hasnt check-14e.log 'warning: [version-' "a stamped, bumped version has no warning"
+has check-14e.log 'shows another version than docsVersion 2.1.1; the build is older than the config: build again' "a build older than the bump says to build again"
+sed -i '' -E 's/class="?docs-version"?([ >])/class=x\1/' "$REPO/astra-docs/build/vi/index.html"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-14f.log" 2>&1; code=$?
+[ $code -eq 1 ] && has check-14f.log '[version-not-shown] astra-docs/build/vi/index.html  the home page has no version label; the site template predates docsVersion: run doc-init --update' "a built page without the version label fails (an old site template)" || bad "a built page without the version label fails (exit $code)"
+setcfg docsVersion '4'; node "$PLUGIN/scripts/version.mjs" status --repo "$REPO" > "$WORK/version-num.log" 2>&1 && has version-num.log 'version: 4 draft;' "a version written as a number is read as text" || bad "a version written as a number (exit $?)"
+setcfg docsVersion '""'; setcfg docsStatus '""'; setcfg docsChangelog '""'; rm -f "$REPO/astra-docs.version.json" "$REPO/DOCS-CHANGELOG.md"
+
 echo
 [ $fail -eq 0 ] && echo "ALL PASS (logs in $WORK)" || echo "FAILED (logs in $WORK)"
 exit $fail

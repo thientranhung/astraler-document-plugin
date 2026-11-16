@@ -40,6 +40,10 @@ Each step prints a `== <step>: ok` or `== <step>: N problem(s)` line; each role 
 | `build-error`, `build-warning` | Docusaurus failed or warned | Read the message; it names the source file |
 | `broken-link` | A link or `#anchor` in the built HTML has no target | Fix the link in the source page. For a renamed heading, restore its old `{#id}`. For a moved page, add a redirect to `redirects.json` in the site directory |
 | `no-home` | No page is served at the site root | Give the index page `slug: /` |
+| `home-roles` (warning) | The home page (`slug: /`) has no "Read by role" section, so a human reader has no way in | Add `## Read by role {#read-by-role}` with a reading path per role (`profiles/common.md`). If the index is a page for agents, give `slug: /` to a new home page instead. A home page that already sends each role to a reading-paths page may keep it that way |
+| `version-not-shown` | `docsVersion` is set and the built home page of a language does not show it | Run doc-init with `--update` so the site template shows it, then build again |
+| `version-not-bumped` (warning) | Pages changed since the version was stamped and `docsVersion` is the same | Propose a bump to the user (major: ids or slugs changed or removed; minor: new pages or requirements; patch: wording), add the changelog entry, then `version.mjs stamp` |
+| `version-unstamped`, `version-changelog` (warnings) | No stamp yet, or the version was bumped and not stamped; or `docsChangelog` has no entry for the version | Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/version.mjs" stamp`; add the entry first |
 | `translation-missing`, `translation-orphan` | A page exists in one language only | Write the missing translation, or remove the orphan |
 | `translation-headings` | The translation's headings differ in number or level from the original | Make the translation follow the original heading for heading |
 | `translation-anchor` | A translated heading has another id than the original heading at that position; links to `#id` break in that language and the build does not warn | Pin the original's id on the translated heading: `## Tiêu đề {#original-id}` |

@@ -21,6 +21,12 @@ export const DEFAULTS = {
   // for a repo that is still being translated.
   // base: git ref that decides which pages count as new or changed for the translation rule.
   i18n: { source: 'en', missing: 'error', base: 'HEAD' },
+  // One version label for the whole documentation set (not Docusaurus snapshot versioning), shown in the
+  // navbar, the footer and llms files. Empty: no label. docsStatus: optional word after it (draft, approved).
+  // docsChangelog: repo-relative file that must mention each version; empty: not checked. See scripts/version.mjs.
+  docsVersion: '',
+  docsStatus: '',
+  docsChangelog: '',
   url: 'http://localhost',
   baseUrl: '/',
   repoUrl: '',
@@ -78,6 +84,9 @@ export function loadConfig(startDir = process.cwd(), explicitFile) {
     i18n: { ...DEFAULTS.i18n, ...(raw.i18n || {}) },
   };
   if (!cfg.baseUrl.startsWith('/')) cfg.baseUrl = `/${cfg.baseUrl}`;
+  // "docsVersion": 4 is read as "4".
+  cfg.docsVersion = cfg.docsVersion == null ? '' : String(cfg.docsVersion).trim();
+  cfg.docsStatus = cfg.docsStatus == null ? '' : String(cfg.docsStatus).trim();
   if (!cfg.baseUrl.endsWith('/')) cfg.baseUrl += '/';
   cfg.repoUrl = String(cfg.repoUrl || '').replace(/\/+$/, '');
   if (!['error', 'warn'].includes(cfg.i18n.missing)) throw new Error(`i18n.missing must be "error" or "warn" in ${path.basename(file)}`);

@@ -11,6 +11,18 @@
 - Confluence channel, two-way. Confluence has no Mermaid and no MDX, so its pages are written for Confluence, not mirrored: a diagram or interactive part becomes a short summary plus a link to the same section on the online astra-docs site (or an image when there is no site). Edits made on Confluence come back as a change to review. When both sides changed a page, neither wins on its own: the user decides.
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
 
+## 0.7.0 (2026-11-16)
+
+A version for the documentation set, and a home page a human reader can start from.
+
+- New config keys `docsVersion` and `docsStatus`: one version label for the whole set (not Docusaurus snapshot versioning). The site shows it in the navbar next to the title and in the footer, in both languages, and `llms.txt` and `llms-full.txt` carry it. The label is built from the config for each language, so a translation file cannot keep an old one.
+- New script `scripts/version.mjs`. `stamp` records the version and a hash of every published page in `astra-docs.version.json`, beside the config. It needs no git. It refuses to stamp changed pages under the version already stamped, and, when `docsChangelog` is set, a version the changelog has no entry for.
+- doc-check gets a `version` section when `docsVersion` is set: `version-not-shown` (error) when a built home page lacks the label, which also catches a site that has not run `doc-init --update`; warnings `version-not-bumped`, `version-unstamped` and `version-changelog`.
+- doc-write says how to propose a bump (major: ids or slugs changed or removed; minor: new pages or requirements; patch: wording) as the plugin default. The repo's rules and a company standard win over it. The knowledge base has none yet.
+- New warning `home-roles` in doc-check's lint section: the home page (`slug: /`, or a root `index.md` without a slug) has no "Read by role" section (`{#read-by-role}`). It is a warning, because a home page may instead link each role to a reading-paths page. doc-init no longer stops at adding `slug: /` to an existing index. When that index is written for another purpose, such as a folder map for agents, it creates a separate home page.
+
+To get the label, run `doc-init --update` after updating the plugin, then set `docsVersion`.
+
 ## 0.6.2 (2026-11-16)
 
 Fixes from the first Codex reviews on a real project.

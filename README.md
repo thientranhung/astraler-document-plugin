@@ -69,6 +69,8 @@ One file at the root of the target repo, `astra-docs.config.json`:
 | `i18n.source` | `en` | The language pages are written in first: `en` or `vi`. The other language is the translation |
 | `i18n.base` | main branch | Git ref that decides which pages are new or changed for the translation rule. doc-init picks origin's default branch, else `main` or `master`, else `HEAD`. A ref that does not exist falls back to `HEAD` with a warning. Separate from `review.base`, which stays `HEAD` |
 | `i18n.missing` | `error` | `error`: a page without a translation fails the check. `warn`, for a repo still being translated: only a new or changed page without a translation fails, older untouched ones are listed. doc-init sets `warn` when it finds one language only |
+| `docsVersion`, `docsStatus` | empty | One version for the whole documentation set, for example `4.0.0` and `draft`. Shown in the navbar, the footer and `llms.txt`/`llms-full.txt`, in both languages. Empty: no label. This is not Docusaurus versioning; there is one current set. `scripts/version.mjs stamp` records the version and a hash of each page in `astra-docs.version.json`, and doc-check warns when pages changed since without a bump |
+| `docsChangelog` | empty | File, from the repo root, that must have an entry for each `docsVersion`; doc-check warns and `stamp` refuses when it does not. Empty: not checked |
 | `url`, `baseUrl` | `http://localhost`, `/` | Where the site is served |
 | `repoUrl` | empty | For example `https://github.com/org/repo/blob/main`. Links that leave `source` point here; when empty they become plain text |
 | `exclude` | `[]` | Globs relative to `source` that are not published |

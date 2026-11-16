@@ -34,6 +34,8 @@ Writes pages from the sources of truth, in the order a reader needs them. What t
 
 9. When a batch is finished, gather every *(to confirm)* into the open-points page and tell the user how many points wait for a decision.
 
+10. If the config has `docsVersion`, doc-check warns `version-not-bumped` once pages changed since the last stamp. When the batch is ready to hand over, propose the new version to the user: major when an id or slug that others link to was changed or removed, minor when pages or requirements were added, patch for wording only. The repo's rules and the company standard on versions win over this default. After the user agrees, set `docsVersion`, add an entry to the file in `docsChangelog` when it is set, then run `node "${CLAUDE_PLUGIN_ROOT}/scripts/version.mjs" stamp`. The stamp refuses changed pages under the old version, so do not try to stamp without a bump.
+
 ## Done when
 
 Every page in the agreed plan exists, your own last run of `check.mjs` exited 0, and the open-points page lists every *(to confirm)* in the set. Paste the real last line of that run in your report.

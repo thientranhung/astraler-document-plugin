@@ -10,6 +10,7 @@
 //   2. build   docusaurus build; a failed build or any Docusaurus warning is an error
 //   3. links   every internal link and #anchor in the built HTML, in both languages
 //      llms    llms.txt and llms-full.txt exist per language and list exactly the published pages
+//      version docsVersion is shown on the built home page; warns when pages changed and it was not bumped
 //   4. drift   docs vs code, only when drift.enabled is true in astra-docs.config.json
 //   5. review  a second model (Codex) reviews changed pages against the code; runs only when
 //              steps 1 to 4 are clean and review.codex is not "off". See review.mjs.
@@ -23,7 +24,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { loadConfig } from '../templates/site/src/site-config.mjs';
 import { excludeMatcher, parseArgs, parsePage, publishedPages } from './lib/util.mjs';
-import { lint } from './lint.mjs';
+import { lint, checkHome } from './lint.mjs';
 import { checkLinks, checkLlms } from './check-links.mjs';
 import { drift } from './drift.mjs';
 import { checkI18n } from './i18n.mjs';
@@ -31,6 +32,7 @@ import { checkConfigProfiles } from './profiles.mjs';
 import { checkDesign } from './design.mjs';
 import { checkMobile } from './mobile.mjs';
 import { checkProduct } from './product.mjs';
+import { checkVersion } from './version.mjs';
 import { fileURLToPath } from 'node:url';
 
 const opt = parseArgs(process.argv.slice(2), ['no-build', 'no-drift', 'no-review', 'no-codex', 'json']);
@@ -51,6 +53,7 @@ const section = (name, problems, note = '') => {
 
 let translations = '';
 section('lint', [...checkConfigProfiles(cfg), ...lint(cfg, isExcluded)]);
+for (const w of checkHome(cfg, isExcluded)) log(`  warning: [${w.rule}] ${w.file}  ${w.message}`);
 // Each role profile that has rules gets its own section, so a clean run still shows that its rules ran.
 for (const [name, run] of [['design', checkDesign], ['mobile-dev', checkMobile], ['product', checkProduct]]) {
   const r = run(cfg, isExcluded);
@@ -94,6 +97,16 @@ if (built) {
   section('llms', checkLlms(cfg, built.length));
 } else {
   log('\n== links: skipped, there is no build to read');
+}
+
+// The version of the documentation set, only when docsVersion is set. Stamp findings are warnings: a
+// wording fix need not wait for a version bump. The label missing from a built page is an error.
+{
+  const r = checkVersion(cfg, isExcluded, built);
+  if (r) {
+    section('version', r.problems, ` (${r.summary})`);
+    for (const w of r.warnings) log(`  warning: [${w.rule}] ${w.file}  ${w.message}`);
+  }
 }
 
 if (cfg.drift.enabled && !opt['no-drift']) {

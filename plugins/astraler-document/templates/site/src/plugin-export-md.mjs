@@ -93,6 +93,8 @@ export default function exportMarkdown(context, { cfg, isExcluded }) {
       const oneLine = (t) => String(t || '').replace(/\s+/g, ' ').trim();
       const index = [`# ${context.siteConfig.title}`, ''];
       if (context.siteConfig.tagline) index.push(`> ${oneLine(context.siteConfig.tagline)}`, '');
+      const version = cfg.docsVersion ? `${locale === 'vi' ? 'Phiên bản tài liệu' : 'Docs version'}: ${cfg.docsVersion}${cfg.docsStatus ? ` (${cfg.docsStatus})` : ''}` : '';
+      if (version) index.push(version, '');
       for (const g of ordered) {
         index.push(`## ${g.label}`, '');
         for (const d of g.docs) index.push(`- [${String(d.title).replace(/[[\]\\]/g, '\\$&')}](${mdUrl(d)})${d.description ? `: ${oneLine(d.description)}` : ''}`);
@@ -103,6 +105,8 @@ export default function exportMarkdown(context, { cfg, isExcluded }) {
         const text = bodies.get(d).replace(/^#\s.*\n+/, '');
         return `# ${d.title}\n\nSource: ${abs(d.permalink.replace(/\/?$/, '/'))}\n\n${text}`;
       });
+      // With a version, a short head block comes first. It has no "Source:" line, so it is not counted as a page.
+      if (version) full.unshift(`# ${context.siteConfig.title}\n\n${version}`);
       fs.writeFileSync(path.join(outDir, 'llms-full.txt'), `${full.join('\n\n---\n\n')}\n`);
     },
   };

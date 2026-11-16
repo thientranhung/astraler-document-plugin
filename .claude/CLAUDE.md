@@ -27,6 +27,7 @@ Giúp một project ĐÃ CÓ CODE (backend là chính) có bộ tài liệu kỹ
 | `tests/fixture-mobile/` | App giả cho test profile mobile-dev: PRD, mã Swift, dev spec hỏng và `fixed/` |
 | `tests/fixture-design/` | App giả (nhắc tưới cây) cho test profile design: PRD, prototype, trang hỏng và `fixed/` |
 | `scripts/extractors/` | Extractor cho drift (go-routes, go-env, sql-tables, md-routes, md-code-idents) |
+| `scripts/version.mjs` | Version của cả bộ tài liệu (`docsVersion`): `stamp` ghi hash từng trang vào `astra-docs.version.json`, doc-check cảnh báo khi trang đổi mà chưa tăng version |
 | `scripts/i18n.mjs` | Kiểm song ngữ EN/VI (thiếu bản dịch, heading, anchor, sha cũ, mã, link) và lệnh `stamp` |
 | `scripts/review.mjs`, `review-prompt.md`, `review-schema.json` | Codex gate: gọi codex CLI, lưu trạng thái ở `<siteDir>/reviews/`, luật gate |
 | `tests/restamp-fixtures.sh` | Ghi lại `source_sha256` cho bản VI của các fixture sau khi sửa bản gốc |

@@ -18,6 +18,12 @@ const isExcluded = createMatcher(cfg.excludeAll);
 // Docusaurus evaluates this file once per language and sets the language being built here.
 const locale = process.env.DOCUSAURUS_CURRENT_LOCALE === 'vi' ? 'vi' : 'en';
 const llmsBase = `${cfg.baseUrl}${locale === 'vi' ? 'vi/' : ''}`;
+// The documentation set's version (docsVersion), labelled in the language being built. Built here rather
+// than in i18n/vi/*.json, so a translated label cannot keep an old version.
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const versionText = cfg.docsVersion
+  ? `${locale === 'vi' ? 'Phiên bản tài liệu' : 'Docs version'} ${cfg.docsVersion}${cfg.docsStatus ? ` (${cfg.docsStatus})` : ''}`
+  : '';
 const redirects = JSON.parse(fs.readFileSync(path.join(SITE, 'redirects.json'), 'utf8'));
 
 /** @type {import('@docusaurus/types').Config} */
@@ -94,11 +100,13 @@ const config = {
       navbar: {
         title: cfg.title,
         items: [
+          ...(cfg.docsVersion ? [{ type: 'html', position: 'left', value: `<span class="docs-version" title="${esc(versionText)}">v${esc(cfg.docsVersion)}${cfg.docsStatus ? ` · ${esc(cfg.docsStatus)}` : ''}</span>` }] : []),
           ...(cfg.repoUrl ? [{ href: cfg.repoUrl.replace(/\/(blob|tree|src)\/[^/]+$/, ''), label: 'Repository', position: 'right' }] : []),
           { type: 'localeDropdown', position: 'right' },
         ],
       },
       footer: {
+        ...(versionText ? { copyright: esc(versionText) } : {}),
         links: [
           { label: locale === 'vi' ? 'llms.txt (mục lục cho AI)' : 'llms.txt (page index for AI)', href: `pathname://${llmsBase}llms.txt` },
           { label: locale === 'vi' ? 'llms-full.txt (toàn bộ tài liệu, một file)' : 'llms-full.txt (all pages in one file)', href: `pathname://${llmsBase}llms-full.txt` },
