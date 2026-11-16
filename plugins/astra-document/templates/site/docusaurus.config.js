@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { themes as prismThemes } from 'prism-react-renderer';
 import { loadConfig } from './src/site-config.mjs';
 import remarkRepoLinks from './src/remark-repo-links.mjs';
+import remarkFallbackBanner from './src/remark-fallback-banner.mjs';
 import rehypeRowIds from './src/rehype-row-ids.mjs';
 import exportMarkdown from './src/plugin-export-md.mjs';
 import { portalNavItems, portalHomes } from './src/portal.mjs';
@@ -77,6 +78,8 @@ const config = {
           },
           exclude: cfg.excludeAll,
           beforeDefaultRemarkPlugins: [[remarkRepoLinks, { cfg, isExcluded }]],
+          // A note on Vietnamese pages that are still the English original (see the file).
+          remarkPlugins: [[remarkFallbackBanner, { cfg, locale }]],
           rehypePlugins: [[rehypeRowIds, { pattern: cfg.rowIdPattern, numbered: cfg.numberedRowIds }]],
         },
         blog: false,

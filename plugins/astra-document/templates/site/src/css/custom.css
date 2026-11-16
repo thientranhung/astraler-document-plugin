@@ -36,3 +36,10 @@
   color: var(--ifm-color-emphasis-700);
   white-space: nowrap;
 }
+
+/* Note on a Vietnamese page that is still the English original (remark-fallback-banner.mjs). */
+blockquote.translation-fallback {
+  font-size: 0.9rem;
+  border-left-color: var(--ifm-color-warning);
+  background: var(--ifm-color-warning-contrast-background);
+}

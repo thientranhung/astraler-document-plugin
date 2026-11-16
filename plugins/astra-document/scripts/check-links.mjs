@@ -113,3 +113,21 @@ export function checkLlms(cfg, expectedPages) {
   }
   return problems;
 }
+
+// Sidebar category labels that are the same in both languages: the folder names and _category_.json
+// labels are English, and the Vietnamese ones live in
+// <siteDir>/i18n/vi/docusaurus-plugin-content-docs/current.json. Read from the built home page of each
+// language (top-level categories). A warning, since some labels (API) are the same in both.
+export function checkCategoryLabels(cfg) {
+  const read = (l) => {
+    const f = path.join(cfg.siteDirAbs, 'build', l === 'vi' ? 'vi' : '', 'index.html');
+    if (!fs.existsSync(f)) return null;
+    return [...fs.readFileSync(f, 'utf8').matchAll(/menu__link--sublist[^>]*>(?:<span[^>]*>)?([^<]+)</g)].map((m) => unescape(m[1]).trim());
+  };
+  const en = read('en');
+  const vi = read('vi');
+  if (!en || !vi || !en.length) return [];
+  const same = [...new Set(vi.filter((label) => en.includes(label)))];
+  if (!same.length) return [];
+  return [{ rule: 'translation-category', file: `${cfg.siteDir}/i18n/vi/docusaurus-plugin-content-docs/current.json`, message: `${same.length} of ${new Set(vi).size} sidebar category label(s) read the same in Vietnamese as in English: ${same.slice(0, 12).join(', ')}${same.length > 12 ? ', ...' : ''}. Add "sidebar.docs.category.<label>": { "message": "<Vietnamese label>" } entries to this file (labels that are the same in both languages can stay)` }];
+}

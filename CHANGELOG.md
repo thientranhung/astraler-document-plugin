@@ -12,6 +12,15 @@
 - Portal: a check that the design system uses only declared design tokens, once a project has tokens (no format chosen yet).
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
 
+## 0.11.0 (2026-11-16)
+
+From QA on a live site that is still being translated.
+
+- A Vietnamese page that has no translation yet, and so shows the English original, carries a short note at the top saying so. `i18n.fallbackBanner: false` turns it off.
+- New warning `translation-category`: sidebar category labels that read the same in Vietnamese as in English, read from the built home pages. doc-write now says to add the Vietnamese labels to `current.json` by hand, and not to run `write-translations` for the theme. That command's `navbar.json` and `footer.json` would freeze the labels the site builds from the config.
+- Portal Home has a small header: a link to the docs home and a link to the other language. When `portal.home` is one path for both languages, the language link points to the file beside it (`vi/` and `../`). Before, it was missing.
+- A page with no Vietnamese file cannot have a Vietnamese sidebar label; create its translation to give it one. No change.
+
 ## 0.10.1 (2026-11-16)
 
 Fixes from a large backend repo on 0.10.0.

@@ -903,6 +903,24 @@ has check-17.log '[translation-missing]' "and is reported"
 hasnt check-17.log 'not run, the checks above have to pass first' "a translation problem does not hold back the review of the originals"
 rm -rf "$REPO/docs/ops"; setcfg review '{"codex":"off"}'
 
+echo "18. untranslated pages and labels, Portal Home header"
+cp "$REPO/astra-docs.config.json" "$WORK/config.before-18"
+setcfg i18n '{"source":"en","missing":"warn","base":"HEAD"}'
+setcfg portal '{"home":"/portal/","parts":[{"id":"docs","title":"Docs","href":"/docs/","status":"ready"}]}'
+mkdir -p "$REPO/docs/ops"; printf -- '---\ntitle: Only in English\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\nNot translated yet.\n' > "$REPO/docs/ops/only-en.md"
+G add -A > /dev/null; G commit -qm "an English-only page"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-review > "$WORK/check-18.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "a site still being translated builds clean" || { bad "a site still being translated builds clean (exit $code)"; grep -E '^  \[' "$WORK/check-18.log" | head -5; }
+has repo/astra-docs/build/vi/ops/only-en/index.html 'Trang này chưa được dịch sang tiếng Việt' "a Vietnamese page still in English says so"
+hasnt repo/astra-docs/build/ops/only-en/index.html 'chưa được dịch' "the English page has no such note"
+hasnt repo/astra-docs/build/vi/reference/errors/index.html 'chưa được dịch' "a translated page has no such note"
+has check-18.log 'warning: [translation-category] astra-docs/i18n/vi/docusaurus-plugin-content-docs/current.json' "sidebar category labels that read the same in both languages are warned about"
+has check-18.log 'explanation' "the warning names the labels"
+has repo/astra-docs/portal/index.html '<a href="vi/" hreflang="vi" lang="vi">Tiếng Việt</a>' "Portal Home links to the other language beside it when home is one path"
+has repo/astra-docs/portal/vi/index.html '<a href="../" hreflang="en" lang="en">English</a>' "and back"
+has repo/astra-docs/portal/vi/index.html '<a href="/docs/vi/">Tài liệu</a>' "Portal Home links to the docs in its language"
+G rm -rq docs/ops > /dev/null; G commit -qm "drop the page"; cp "$WORK/config.before-18" "$REPO/astra-docs.config.json"; rm -rf "$REPO/astra-docs/portal"
+
 echo
 [ $fail -eq 0 ] && echo "ALL PASS (logs in $WORK)" || echo "FAILED (logs in $WORK)"
 exit $fail

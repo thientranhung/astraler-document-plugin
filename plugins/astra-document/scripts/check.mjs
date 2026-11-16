@@ -27,7 +27,7 @@ import { loadConfig } from '../templates/site/src/site-config.mjs';
 import { excludeMatcher, parseArgs, parsePage, publishedPages } from './lib/util.mjs';
 import { lint, checkHome } from './lint.mjs';
 import { checkFreshness } from './freshness.mjs';
-import { checkLinks, checkLlms } from './check-links.mjs';
+import { checkLinks, checkLlms, checkCategoryLabels } from './check-links.mjs';
 import { drift } from './drift.mjs';
 import { checkI18n } from './i18n.mjs';
 import { checkConfigProfiles } from './profiles.mjs';
@@ -98,6 +98,7 @@ if (built) {
   // Pages with draft: true are left out of a production build.
   const built = publishedPages(cfg, isExcluded).filter((p) => parsePage(fs.readFileSync(path.join(cfg.sourceDir, p), 'utf8')).frontmatter.draft !== 'true');
   section('llms', checkLlms(cfg, built.length));
+  for (const w of checkCategoryLabels(cfg)) log(`  warning: [${w.rule}] ${w.file}  ${w.message}`);
 } else {
   log('\n== links: skipped, there is no build to read');
 }

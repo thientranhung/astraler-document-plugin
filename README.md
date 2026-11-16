@@ -160,6 +160,9 @@ doc-check fails when the two drift apart:
 | `translation-codes` | A code such as `ERR-12` in the original is missing from the translation |
 | `translation-markers` | An open point is marked *(to confirm)* in English and *(cần chốt)* in Vietnamese; the two pages must have the same number of them |
 | `translation-link` | A Vietnamese page links into the English site |
+| `translation-category` (warning) | Sidebar category labels read the same in Vietnamese as in English; their translations go in `<siteDir>/i18n/vi/docusaurus-plugin-content-docs/current.json` |
+
+While English is the original, a Vietnamese page that has no translation yet is built from the English text with a short note at the top saying so (`i18n.fallbackBanner`, on by default).
 
 A repo that is still being translated sets `i18n.missing` to `warn`. A missing translation is then a warning for a page that is unchanged against `i18n.base` in git (the repo's main branch, chosen by doc-init, so a page stays new after it is committed on a working branch), and still an error for a page that is new or was just edited (untracked files count as new). Outside a git repository every missing translation is a warning, and the check says it could not tell new pages from old. In this mode the last line of doc-check ends with `translations: N/M pages`, and the Codex review still runs. Every other rule keeps failing for pages that are translated.
 

@@ -20,7 +20,8 @@ export const DEFAULTS = {
   // missing: 'error' fails the check for a page without a translation; 'warn' only reports it,
   // for a repo that is still being translated.
   // base: git ref that decides which pages count as new or changed for the translation rule.
-  i18n: { source: 'en', missing: 'error', base: 'HEAD' },
+  // fallbackBanner: a note on Vietnamese pages that are still shown in English (no translation yet).
+  i18n: { source: 'en', missing: 'error', base: 'HEAD', fallbackBanner: true },
   // One version label for the whole documentation set (not Docusaurus snapshot versioning), shown in the
   // navbar, the footer and llms files. Empty: no label. docsStatus: optional word after it (draft, approved).
   // docsChangelog: repo-relative file that must mention each version; empty: not checked. See scripts/version.mjs.

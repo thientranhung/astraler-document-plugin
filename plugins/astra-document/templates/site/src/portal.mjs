@@ -123,7 +123,10 @@ export function renderPortalHome(cfg, locale) {
   const t = portalText(locale);
   const title = pick(p.title, locale) || cfg.title;
   const other = locale === 'vi' ? 'en' : 'vi';
-  const otherHome = typeof p.home === 'object' && p.home ? p.home[other] : '';
+  // The other language's Portal Home: from portal.home per language, else the file beside this one
+  // (portal/index.html and portal/vi/index.html), which holds when the two are staged side by side.
+  const otherHome = (typeof p.home === 'object' && p.home && p.home[other]) || (locale === 'vi' ? '../' : 'vi/');
+  const docsHome = `${cfg.baseUrl}${locale === 'vi' ? 'vi/' : ''}`;
   const meta = [
     p.phase ? `${t.phase}: ${esc(phaseLabel(p.phase, locale))}` : '',
     cfg.docsVersion ? `${t.docsVersion} ${esc(cfg.docsVersion)}${cfg.docsStatus ? ` (${esc(cfg.docsStatus)})` : ''}` : '',
@@ -150,7 +153,8 @@ export function renderPortalHome(cfg, locale) {
   header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:28px}
   h1{font-size:30px}
   .meta{color:#525860;font-size:14px;margin-top:4px}
-  .lang{font-size:14px;color:#1c1e21}
+  .links{display:flex;gap:16px;font-size:14px;white-space:nowrap}
+  .links a{color:#1c1e21}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
   .card{display:flex;flex-direction:column;background:#fff;border:1px solid #dadde1;border-radius:12px;overflow:hidden;color:inherit;text-decoration:none}
   a.card:hover{border-color:#1c1e21}
@@ -170,7 +174,7 @@ export function renderPortalHome(cfg, locale) {
 <div class="wrap">
   <header>
     <div><h1>${esc(title)}</h1>${meta ? `<p class="meta">${meta}</p>` : ''}</div>
-    ${otherHome ? `<a class="lang" href="${esc(otherHome)}" hreflang="${other}">${other === 'vi' ? 'Tiếng Việt' : 'English'}</a>` : ''}
+    <nav class="links"><a href="${esc(docsHome)}">${t.docs}</a><a href="${esc(otherHome)}" hreflang="${other}" lang="${other}">${other === 'vi' ? 'Tiếng Việt' : 'English'}</a></nav>
   </header>
   <main class="grid">
     ${cards}
