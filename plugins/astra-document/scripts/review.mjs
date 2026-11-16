@@ -173,7 +173,7 @@ function callCodex(cfg, state, pages) {
   args.push('-');
   console.error(`Calling Codex on ${pages.length} page(s), round ${state.round}. This uses the ChatGPT quota of the logged-in account.`);
   const started = Date.now();
-  const r = spawnSync(CODEX, args, { input: prompt, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: cfg.review.timeoutMinutes * 60000 });
+  const r = spawnSync(CODEX, args, { input: prompt, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: cfg.review.timeoutMinutes > 0 ? cfg.review.timeoutMinutes * 60000 : undefined });
   const durationMs = Date.now() - started;
   fs.writeFileSync(`${stem}.events.jsonl`, r.stdout || '');
   fs.writeFileSync(`${stem}.stderr.txt`, r.stderr || '');
@@ -428,7 +428,7 @@ function respond(cfg, opt) {
 // Every command that writes review state holds <siteDir>/reviews/.lock while it runs, so two writers in
 // one repo cannot take the same review id or write the same Codex output file. The file is created with
 // "wx" (fails when it exists), so only one process can hold it. A lock whose process is gone, or older than
-// the Codex timeout, is left over from a crash and is taken over.
+// the Codex timeout (when there is one), is left over from a crash and is taken over.
 function takeLock(cfg, command) {
   const file = path.join(reviewsDir(cfg), '.lock');
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -444,7 +444,8 @@ function takeLock(cfg, command) {
     let alive = false;
     try { process.kill(held.pid, 0); alive = true; } catch (e) { alive = e.code === 'EPERM'; }
     const age = Date.now() - Date.parse(held.started || 0);
-    if (alive && age < (cfg.review.timeoutMinutes + 5) * 60000) {
+    // With a time limit, a lock older than it is stale even if its pid was reused; with none, only the pid counts.
+    if (alive && (!(cfg.review.timeoutMinutes > 0) || age < (cfg.review.timeoutMinutes + 5) * 60000)) {
       throw new Stop(2, `another review.mjs is running in this repository ("${held.command}", pid ${held.pid}, started ${held.started}). Only one review runs at a time: wait until it ends, then run this again. When several writers work at once, one of them (or the session that handed out the work) runs the review for all their pages.`);
     }
     fs.rmSync(file, { force: true });
@@ -469,7 +470,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   let code = 0;
   let release = () => {};
   try {
-    const cfg = loadConfig(opt.repo || process.cwd(), opt.config);
+    let cfg;
+    try { cfg = loadConfig(opt.repo || process.cwd(), opt.config); } catch (e) { throw new Stop(2, e.message); }
     if (cmd !== 'status') release = takeLock(cfg, cmd);
     if (cmd === 'auto') result = auto(cfg, { allowCall: !opt['no-codex'] });
     else if (cmd === 'run') {

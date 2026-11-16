@@ -1156,6 +1156,17 @@ after=$(ls "$REPO"/astra-docs/reviews/*.json | wc -l | tr -d ' ')
 closeall
 printf '{"pid":999999,"command":"auto","started":"2026-11-16T00:00:00.000Z"}\n' > "$REPO/astra-docs/reviews/.lock"
 RV run --pages index.md > "$WORK/review-23c.log" 2>&1 && ok "a lock left by a process that is gone does not block" || { bad "a lock left by a process that is gone does not block"; cat "$WORK/review-23c.log"; }
+# No time limit: null or 0. A lock held by a live process is not taken over for its age then.
+closeall; setcfg review '{"codex":"optional","timeoutMinutes":null}'
+RV run --pages index.md > "$WORK/review-23d.log" 2>&1 && ok "timeoutMinutes null means no limit" || { bad "timeoutMinutes null means no limit"; cat "$WORK/review-23d.log"; }
+closeall; setcfg review '{"codex":"optional","timeoutMinutes":0}'
+printf '{"pid":%s,"command":"auto","started":"2026-11-16T00:00:00.000Z"}\n' "$$" > "$REPO/astra-docs/reviews/.lock"
+RV run --pages index.md > "$WORK/review-23e.log" 2>&1; code=$?
+[ $code -eq 2 ] && has review-23e.log 'another review.mjs is running' "with no limit, an old lock of a live process still holds" || { bad "with no limit, an old lock of a live process still holds (exit $code)"; cat "$WORK/review-23e.log"; }
+rm -f "$REPO/astra-docs/reviews/.lock"
+setcfg review '{"codex":"optional","timeoutMinutes":"long"}'
+RV gate > "$WORK/review-23f.log" 2>&1; code=$?
+[ $code -eq 2 ] && has review-23f.log 'timeoutMinutes must be' "a timeout that is not a number is refused" || { bad "a timeout that is not a number is refused (exit $code)"; cat "$WORK/review-23f.log"; }
 closeall; setcfg review '{"codex":"off"}'
 
 echo

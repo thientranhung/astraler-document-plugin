@@ -22,7 +22,7 @@ Each Codex call uses the ChatGPT quota of whoever is logged in to the `codex` CL
 | `maxRounds` | `3` | Codex calls per review: the first look, then up to two more at pages whose findings were answered |
 | `base` | `HEAD` | Git ref the changed pages are compared with |
 | `model` | Codex default | Passed to `codex exec -m` |
-| `timeoutMinutes` | `20` | Per call |
+| `timeoutMinutes` | `20` | Per call; `0` or `null` for no limit |
 
 ## Steps
 

@@ -15,6 +15,10 @@
 - Term map: one line per page in doc-check output instead of one per term, when a large set has thousands of `term-unlinked` warnings.
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
 
+## 0.14.2 (2026-11-17)
+
+- `review.timeoutMinutes` set to `0` or `null` means no time limit for a Codex call. Before, `null` crashed review.mjs, and `0` let a second run take over the lock of a review still running after five minutes. With no limit, a lock is held as long as its process is alive. A value that is not a number fails with a clear message.
+
 ## 0.14.1 (2026-11-16)
 
 - Fixed: two `review.mjs` runs at once in one repo (several writer agents, or two sessions) took the same review id and wrote the same Codex output file, so one set of findings was lost and its pages stayed unreviewed. A run that writes review state now holds `<siteDir>/reviews/.lock`; a second run stops at once (exit 2) and names the run that holds it. A lock left by a process that is gone is taken over. Run `doc-init --update` to add the lock file to the site's `.gitignore`.
