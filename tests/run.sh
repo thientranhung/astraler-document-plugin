@@ -907,15 +907,28 @@ echo "18. untranslated pages and labels, Portal Home header"
 cp "$REPO/astra-docs.config.json" "$WORK/config.before-18"
 setcfg i18n '{"source":"en","missing":"warn","base":"HEAD"}'
 setcfg portal '{"home":"/portal/","parts":[{"id":"docs","title":"Docs","href":"/docs/","status":"ready"}]}'
-mkdir -p "$REPO/docs/ops"; printf -- '---\ntitle: Only in English\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\nNot translated yet.\n' > "$REPO/docs/ops/only-en.md"
+mkdir -p "$REPO/docs/ops"; printf -- '---\ntitle: Only in English\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\nNot translated yet. See [error codes](../reference/errors.md#codes) and [the API](../reference/api.md).\n' > "$REPO/docs/ops/only-en.md"
 G add -A > /dev/null; G commit -qm "an English-only page"
 node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-review > "$WORK/check-18.log" 2>&1; code=$?
 [ $code -eq 0 ] && ok "a site still being translated builds clean" || { bad "a site still being translated builds clean (exit $code)"; grep -E '^  \[' "$WORK/check-18.log" | head -5; }
 has repo/astra-docs/build/vi/ops/only-en/index.html 'Trang này chưa được dịch sang tiếng Việt' "a Vietnamese page still in English says so"
 hasnt repo/astra-docs/build/ops/only-en/index.html 'chưa được dịch' "the English page has no such note"
 hasnt repo/astra-docs/build/vi/reference/errors/index.html 'chưa được dịch' "a translated page has no such note"
+grep -qE 'href="?/docs/vi/reference/errors/#codes"?' "$REPO/astra-docs/build/vi/ops/only-en/index.html" && ok "an untranslated page links to a translated page under /vi/" || { bad "an untranslated page links to a translated page under /vi/"; grep -o 'href=[^ >]*errors[^ >]*' "$REPO/astra-docs/build/vi/ops/only-en/index.html"; }
+hasnt check-18.log 'build-warning' "no unresolved Markdown link warning from the fallback page"
+hasnt check-18.log 'broken-link' "and no broken link"
 has check-18.log 'warning: [translation-category] astra-docs/i18n/vi/docusaurus-plugin-content-docs/current.json' "sidebar category labels that read the same in both languages are warned about"
 has check-18.log 'explanation' "the warning names the labels"
+mkdir -p "$REPO/astra-docs/i18n/vi/docusaurus-plugin-content-docs"
+printf '{ "sidebar.docs.category.explanation": { "message": "explanation" } }\n' > "$REPO/astra-docs/i18n/vi/docusaurus-plugin-content-docs/current.json"
+node --input-type=module -e "
+import { loadConfig } from '$REPO/astra-docs/src/site-config.mjs';
+import { checkCategoryLabels } from '$PLUGIN/scripts/check-links.mjs';
+console.log(checkCategoryLabels(loadConfig('$REPO')).map((w) => w.message).join(''));
+" > "$WORK/category-decided.log" 2>&1
+hasnt category-decided.log 'explanation' "a label with its own entry, even the same word, is not warned about"
+has category-decided.log 'guides' "a label with no entry still is"
+rm -f "$REPO/astra-docs/i18n/vi/docusaurus-plugin-content-docs/current.json"
 has repo/astra-docs/portal/index.html '<a href="vi/" hreflang="vi" lang="vi">Tiếng Việt</a>' "Portal Home links to the other language beside it when home is one path"
 has repo/astra-docs/portal/vi/index.html '<a href="../" hreflang="en" lang="en">English</a>' "and back"
 has repo/astra-docs/portal/vi/index.html '<a href="/docs/vi/">Tài liệu</a>' "Portal Home links to the docs in its language"

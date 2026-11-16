@@ -117,7 +117,8 @@ export function checkLlms(cfg, expectedPages) {
 // Sidebar category labels that are the same in both languages: the folder names and _category_.json
 // labels are English, and the Vietnamese ones live in
 // <siteDir>/i18n/vi/docusaurus-plugin-content-docs/current.json. Read from the built home page of each
-// language (top-level categories). A warning, since some labels (API) are the same in both.
+// language (top-level categories). A label that has an entry in current.json is taken as decided, even
+// when it is the same word in both languages (API, Dashboard).
 export function checkCategoryLabels(cfg) {
   const read = (l) => {
     const f = path.join(cfg.siteDirAbs, 'build', l === 'vi' ? 'vi' : '', 'index.html');
@@ -127,7 +128,11 @@ export function checkCategoryLabels(cfg) {
   const en = read('en');
   const vi = read('vi');
   if (!en || !vi || !en.length) return [];
-  const same = [...new Set(vi.filter((label) => en.includes(label)))];
+  // A label with its own entry in current.json was decided on, even when it is the same word in both.
+  let entries = {};
+  try { entries = JSON.parse(fs.readFileSync(path.join(cfg.siteDirAbs, 'i18n', 'vi', 'docusaurus-plugin-content-docs', 'current.json'), 'utf8')); } catch { entries = {}; }
+  const decided = (label) => Object.keys(entries).some((k) => /^sidebar\.[^.]+\.category\./.test(k) && k.replace(/^sidebar\.[^.]+\.category\./, '') === label);
+  const same = [...new Set(vi.filter((label) => en.includes(label) && !decided(label)))];
   if (!same.length) return [];
-  return [{ rule: 'translation-category', file: `${cfg.siteDir}/i18n/vi/docusaurus-plugin-content-docs/current.json`, message: `${same.length} of ${new Set(vi).size} sidebar category label(s) read the same in Vietnamese as in English: ${same.slice(0, 12).join(', ')}${same.length > 12 ? ', ...' : ''}. Add "sidebar.docs.category.<label>": { "message": "<Vietnamese label>" } entries to this file (labels that are the same in both languages can stay)` }];
+  return [{ rule: 'translation-category', file: `${cfg.siteDir}/i18n/vi/docusaurus-plugin-content-docs/current.json`, message: `${same.length} of ${new Set(vi).size} sidebar category label(s) read the same in Vietnamese as in English: ${same.slice(0, 12).join(', ')}${same.length > 12 ? ', ...' : ''}. Add "sidebar.docs.category.<label>": { "message": "<Vietnamese label>" } entries to this file (a label that is the same word in both languages gets an entry with that word)` }];
 }

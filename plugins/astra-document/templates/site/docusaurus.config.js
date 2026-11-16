@@ -77,7 +77,7 @@ const config = {
             return keyed(items, []);
           },
           exclude: cfg.excludeAll,
-          beforeDefaultRemarkPlugins: [[remarkRepoLinks, { cfg, isExcluded }]],
+          beforeDefaultRemarkPlugins: [[remarkRepoLinks, { cfg, isExcluded, locale }]],
           // A note on Vietnamese pages that are still the English original (see the file).
           remarkPlugins: [[remarkFallbackBanner, { cfg, locale }]],
           rehypePlugins: [[rehypeRowIds, { pattern: cfg.rowIdPattern, numbered: cfg.numberedRowIds }]],

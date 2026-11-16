@@ -12,6 +12,11 @@
 - Portal: a check that the design system uses only declared design tokens, once a project has tokens (no format chosen yet).
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
 
+## 0.11.1 (2026-11-16)
+
+- Fixed: on a site still being translated, an untranslated page (built under /vi/ from the English file) that linked to a page that does have a Vietnamese file got an unresolved-link warning and a dead link (`/vi/.../page.md/`), because Docusaurus registers that page under its translated file. The link now goes to the page's URL. The reverse case, a translated page linking to an untranslated one, already worked. Run `doc-init --update` to get the fix.
+- `translation-category` no longer warns about a label that has its own entry in `current.json`, even when the Vietnamese word is the same as the English one (Dashboard, API). Only labels with no entry are listed.
+
 ## 0.11.0 (2026-11-16)
 
 From QA on a live site that is still being translated.
