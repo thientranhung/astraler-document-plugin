@@ -11,6 +11,7 @@
 //   3. links   every internal link and #anchor in the built HTML, in both languages
 //      llms    llms.txt and llms-full.txt exist per language and list exactly the published pages
 //      version docsVersion is shown on the built home page; warns when pages changed and it was not bumped
+//      portal  the parts in "portal", Portal Home, the UI map against the requirement pages and the names table
 //   4. drift   docs vs code, only when drift.enabled is true in astra-docs.config.json
 //   5. review  a second model (Codex) reviews changed pages against the code; runs only when
 //              steps 1 to 4 are clean and review.codex is not "off". See review.mjs.
@@ -33,6 +34,7 @@ import { checkDesign } from './design.mjs';
 import { checkMobile } from './mobile.mjs';
 import { checkProduct } from './product.mjs';
 import { checkVersion } from './version.mjs';
+import { checkPortal } from './portal.mjs';
 import { fileURLToPath } from 'node:url';
 
 const opt = parseArgs(process.argv.slice(2), ['no-build', 'no-drift', 'no-review', 'no-codex', 'json']);
@@ -105,6 +107,15 @@ if (built) {
   const r = checkVersion(cfg, isExcluded, built);
   if (r) {
     section('version', r.problems, ` (${r.summary})`);
+    for (const w of r.warnings) log(`  warning: [${w.rule}] ${w.file}  ${w.message}`);
+  }
+}
+// Astra Project Portal, only when "portal" is set: the parts, Portal Home, the UI map against the
+// requirement pages and the names table. See portal.mjs.
+{
+  const r = checkPortal(cfg, isExcluded, built);
+  if (r) {
+    section('portal', r.problems, ` (${r.summary})`);
     for (const w of r.warnings) log(`  warning: [${w.rule}] ${w.file}  ${w.message}`);
   }
 }

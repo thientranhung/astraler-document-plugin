@@ -10,6 +10,8 @@ import { loadConfig } from './src/site-config.mjs';
 import remarkRepoLinks from './src/remark-repo-links.mjs';
 import rehypeRowIds from './src/rehype-row-ids.mjs';
 import exportMarkdown from './src/plugin-export-md.mjs';
+import { portalNavItems } from './src/portal.mjs';
+import portalPlugin from './src/plugin-portal.mjs';
 
 const SITE = path.dirname(fileURLToPath(import.meta.url));
 const cfg = loadConfig(SITE);
@@ -86,6 +88,8 @@ const config = {
     // Keep old URLs alive when a slug changes: add { from, to } pairs to redirects.json.
     ['@docusaurus/plugin-client-redirects', { redirects }],
     [exportMarkdown, { cfg, isExcluded }],
+    // Astra Project Portal files beside the build (Portal Home, requirements.json), when "portal" is set.
+    [portalPlugin, { cfg, isExcluded }],
   ],
   themes: [
     '@docusaurus/theme-mermaid',
@@ -101,6 +105,8 @@ const config = {
         title: cfg.title,
         items: [
           ...(cfg.docsVersion ? [{ type: 'html', position: 'left', value: `<span class="docs-version" title="${esc(versionText)}">v${esc(cfg.docsVersion)}${cfg.docsStatus ? ` · ${esc(cfg.docsStatus)}` : ''}</span>` }] : []),
+          // Astra Project Portal: a menu back to Portal Home and to each part ("portal" in the config).
+          ...portalNavItems(cfg, locale),
           ...(cfg.repoUrl ? [{ href: cfg.repoUrl.replace(/\/(blob|tree|src)\/[^/]+$/, ''), label: 'Repository', position: 'right' }] : []),
           { type: 'localeDropdown', position: 'right' },
         ],

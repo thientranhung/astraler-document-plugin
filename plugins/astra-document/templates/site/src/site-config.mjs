@@ -27,6 +27,8 @@ export const DEFAULTS = {
   docsVersion: '',
   docsStatus: '',
   docsChangelog: '',
+  // Astra Project Portal: Portal Home and the project's parts (wireframe, catalog...). See src/portal.mjs.
+  portal: null,
   url: 'http://localhost',
   baseUrl: '/',
   repoUrl: '',

@@ -757,6 +757,81 @@ node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/
 setcfg docsVersion '4'; node "$PLUGIN/scripts/version.mjs" status --repo "$REPO" > "$WORK/version-num.log" 2>&1 && has version-num.log 'version: 4 draft;' "a version written as a number is read as text" || bad "a version written as a number (exit $?)"
 setcfg docsVersion '""'; setcfg docsStatus '""'; setcfg docsChangelog '""'; rm -f "$REPO/astra-docs.version.json" "$REPO/DOCS-CHANGELOG.md"
 
+echo "15. Astra Project Portal"
+hasnt repo/astra-docs/build/index.html 'Project home' "without portal the navbar has no Project menu"
+# The default base URL: the part links share the site's URL space and must not count as broken links.
+setcfg baseUrl '"/"'
+FP="$ROOT/tests/fixture-portal"
+mkdir -p "$REPO/docs/product" "$REPO/docs/design" "$REPO/$VI/product" "$REPO/$VI/design"
+cp "$FP/docs/product/requirements.md" "$REPO/docs/product/"; cp "$FP/docs/design/names.md" "$REPO/docs/design/"
+syncvi product/requirements.md design/names.md
+sed -i '' 's/(to confirm:/(cần chốt:/' "$REPO/$VI/design/names.md"
+cp -R "$FP/portal-src" "$FP/prototype" "$REPO/"
+setcfg portal "$(cat "$FP/portal.broken.json")"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-15a.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "a broken portal fails the check" || bad "a broken portal fails the check (exit $code)"
+has check-15a.log '== portal: ' "doc-check has a portal section"
+has check-15a.log 'part "wireframe" is draft and has no href (en)' "a draft part needs an href"
+has check-15a.log 'part "tokens" has status "later"; use ready, draft, not-yet' "an unknown status is reported"
+has check-15a.log 'part "catalog" is declared twice' "a repeated part id is reported"
+has check-15a.log 'href "catalog.html" must be a full URL or a path from the site root' "a relative href is reported"
+has check-15a.log '[portal-ui-requirement] portal-src/ui-map.broken.json  screen "orders" cites REQ-9, which no requirement page defines' "a UI map id missing from the requirement pages is reported"
+has check-15a.log '[portal-ui-state] portal-src/ui-map.broken.json  screen "orders": state "Lost" of Order is not a UI label in the names table' "a state missing from the names table is reported"
+has check-15a.log 'state "Refund pending" has no "object", and the names table has an Object column' "a state needs its object when the table has one"
+has check-15a.log 'state "Refund pending" of Order is not a UI label' "a label of another object does not count"
+has check-15a.log 'warning: [portal-ui-state-unconfirmed] portal-src/ui-map.broken.json  screen "refund": state "Refund sent" of Refund matches a label still marked to confirm' "a label still to confirm is a warning"
+has check-15a.log '[portal-part-requirement] prototype/catalog.broken.html  cites REQ-7' "a part source citing an unknown id is reported"
+hasnt check-15a.log 'cites REQ-1,' "a defined id passes"
+setcfg portal "$(cat "$FP/portal.json")"
+printf '\n| REQ-4 | Only in English. | None. |\n' >> "$REPO/docs/product/requirements.md"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-15b.log" 2>&1
+has check-15b.log '[portal-requirements] astra-docs.config.json  the vi requirement pages lack REQ-4; both languages must define the same ids' "requirement ids that differ between languages are reported"
+syncvi product/requirements.md; cp "$FP/docs/product/requirements.md" "$REPO/docs/product/"; syncvi product/requirements.md
+printf '\n| REQ-2 | Defined again. | None. |\n' >> "$REPO/docs/product/requirements.md"
+node "$PLUGIN/scripts/portal.mjs" --repo "$REPO" > "$WORK/portal-dup.log" 2>&1
+has portal-dup.log 'requirement REQ-2 twice in docs/product/requirements.md; define each id in one row' "an id defined in two rows is reported"
+cp "$FP/docs/product/requirements.md" "$REPO/docs/product/"; syncvi product/requirements.md
+# The original may be Vietnamese and the names table translated: headers and objects in Vietnamese still match.
+cp "$REPO/$VI/design/names.md" "$WORK/names-vi.saved"
+sed -i '' -e 's/^| Object | State | UI label |/| Thứ | Trạng thái | Chữ trên app |/' -e 's/^| Order | Waiting |/| Đơn | Đang chờ |/' "$REPO/$VI/design/names.md"
+printf '{ "screens": { "orders": { "requirements": ["REQ-1"], "states": [{ "object": "Đơn", "label": "Waiting" }] } } }\n' > "$REPO/portal-src/ui-map.vi.json"
+node -e 'const fs=require("fs"),f=process.argv[1],c=JSON.parse(fs.readFileSync(f));c.portal.uiMap="portal-src/ui-map.vi.json";fs.writeFileSync(f,JSON.stringify(c,null,2))' "$REPO/astra-docs.config.json"
+node "$PLUGIN/scripts/portal.mjs" --repo "$REPO" > "$WORK/portal-vi.log" 2>&1 && ok "a state matches the Vietnamese names table (Vietnamese headers and object)" || { bad "a state matches the Vietnamese names table"; cat "$WORK/portal-vi.log"; }
+cp "$WORK/names-vi.saved" "$REPO/$VI/design/names.md"; setcfg portal "$(cat "$FP/portal.json")"
+# The build itself refuses requirement ids that differ between the languages (no Docusaurus run needed).
+printf '\n| REQ-5 | Only in English. | None. |\n' >> "$REPO/docs/product/requirements.md"
+node --input-type=module -e "
+import { loadConfig } from '$REPO/astra-docs/src/site-config.mjs';
+import portalPlugin from '$REPO/astra-docs/src/plugin-portal.mjs';
+const cfg = loadConfig('$REPO');
+await portalPlugin({ i18n: { currentLocale: 'en' } }, { cfg, isExcluded: () => false }).postBuild().then(() => console.log('built'), (e) => console.log(e.message));
+" > "$WORK/portal-postbuild.log" 2>&1
+has portal-postbuild.log 'the en and vi pages hold different requirement ids' "the build fails when the languages define different requirement ids"
+cp "$FP/docs/product/requirements.md" "$REPO/docs/product/"; syncvi product/requirements.md; rm -rf "$REPO/astra-docs/portal"
+setcfg docsVersion '"3.0.0"'
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" > "$WORK/check-15c.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "a correct portal builds clean" || { bad "a correct portal builds clean (exit $code)"; grep -E '^  \[|^==' "$WORK/check-15c.log" | head -12; }
+has check-15c.log '== portal: ok (4 part(s): 2 ready, 1 draft, 1 not-yet; 3 requirement(s); UI map: 2 screen(s), 3 requirement link(s), 3 state(s))' "the portal section counts parts, requirements and UI map links"
+has repo/astra-docs/portal/index.html '<title>Orders project</title>' "Portal Home is written in English"
+has repo/astra-docs/portal/vi/index.html '<title>Dự án Orders</title>' "and in Vietnamese"
+has repo/astra-docs/portal/index.html '<a class="card" href="/en/catalog.html">' "a ready part is a card with its link"
+has repo/astra-docs/portal/vi/index.html 'Chưa có' "a part not reached yet still has a card, marked Not yet"
+has repo/astra-docs/portal/index.html '<div class="card off" aria-disabled="true">' "a not-yet card has no link"
+has repo/astra-docs/portal/index.html 'Docs version 3.0.0' "Portal Home shows the docs version"
+has repo/astra-docs/portal/index.html 'href="/" hreflang="vi"' "Portal Home links to the other language's home"
+has repo/astra-docs/portal/requirements.json '"REQ-2": {' "requirements.json holds the requirements of the pages"
+has repo/astra-docs/portal/vi/requirements.json '"acceptance": "Cancel is hidden once the order ships."' "each requirement carries its acceptance criteria"
+has repo/astra-docs/build/index.html 'Project home' "the docs navbar has the Project menu"
+has repo/astra-docs/build/index.html 'href=/en/catalog.html>Screen catalog</a>' "the menu links to a part outside the docs site"
+hasnt repo/astra-docs/build/index.html 'Design tokens' "a part not reached yet stays off the menu"
+has repo/astra-docs/build/vi/index.html 'Wireframe bấm thử (nháp)' "the Vietnamese menu uses Vietnamese labels and marks drafts"
+hasnt check-15c.log '[broken-link]' "links to the parts are not broken links under the default base URL"
+node -e 'const fs=require("fs"),f=process.argv[1],c=JSON.parse(fs.readFileSync(f));c.portal.parts[3].status="draft";c.portal.parts[3].href="/tokens.html";fs.writeFileSync(f,JSON.stringify(c,null,2))' "$REPO/astra-docs.config.json"
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-15d.log" 2>&1
+has check-15d.log '[portal-home-stale] astra-docs/portal/index.html  Portal Home is older than the config' "a Portal Home older than the config is reported without a build"
+setcfg portal 'null'; setcfg docsVersion '""'; setcfg baseUrl '"/docs/"'
+rm -rf "$REPO/docs/product" "$REPO/docs/design" "$REPO/$VI/product" "$REPO/$VI/design" "$REPO/portal-src" "$REPO/prototype" "$REPO/astra-docs/portal"
+
 echo
 [ $fail -eq 0 ] && echo "ALL PASS (logs in $WORK)" || echo "FAILED (logs in $WORK)"
 exit $fail

@@ -30,12 +30,12 @@ UI copy is written exactly as the prototype shows it, in a code span: `` `Contin
 
 ```markdown
 ## Names {#names}
-| State | UI label | API value | Defined in |
-|---|---|---|---|
-| Waiting | `Waiting` | `pending` | REQ-12 |
+| Object | State | UI label | API value | Defined in |
+|---|---|---|---|---|
+| Order | Waiting | `Waiting` | `pending` | REQ-12 |
 ```
 
-One name per state across every page. A second word for the same thing is a finding.
+One name per state across every page. A second word for the same thing is a finding. The Object column tells apart a state name that two objects share. The UI label column holds each label exactly as the user sees it, in backticks; a state with two labels (photo or video) lists both. The portal check matches the states of the UI map against this column.
 
 ## Screen (reference)
 

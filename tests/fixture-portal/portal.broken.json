@@ -1,0 +1,9 @@
+{ "title": "Orders project", "home": { "en": "/en/", "vi": "/" }, "phase": "wireframe",
+  "requirementPages": ["product/**"], "uiMap": "portal-src/ui-map.broken.json",
+  "parts": [
+    { "id": "docs", "title": "Docs site", "href": { "en": "/docs/", "vi": "/docs/vi/" }, "status": "ready" },
+    { "id": "catalog", "title": "Screen catalog", "href": "/catalog.html", "status": "ready", "source": "prototype/catalog.broken.html" },
+    { "id": "wireframe", "title": "Clickable wireframe", "status": "draft" },
+    { "id": "tokens", "title": "Design tokens", "status": "later" },
+    { "id": "catalog", "title": "Again", "href": "catalog.html", "status": "ready" }
+  ] }

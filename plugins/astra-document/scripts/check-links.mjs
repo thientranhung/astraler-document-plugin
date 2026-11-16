@@ -3,6 +3,7 @@
 // and this runs instead. Returns a list of { rule, file, line, message }.
 import fs from 'node:fs';
 import path from 'node:path';
+import { pick } from '../templates/site/src/portal.mjs';
 
 const ASSET = /\.(svg|png|jpe?g|gif|webp|ico|json|xml|css|js|txt|pdf|woff2?)$/i;
 const attr = (name) => new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'g');
@@ -27,6 +28,11 @@ export function checkLinks(cfg) {
     ids.set(p, new Set([...html.matchAll(attr('id'))].map((m) => unescape(m[1] ?? m[2] ?? m[3]))));
   }
   const origin = 'http://site.invalid';
+  // Portal Home and the parts are served by the project beside the docs site, not built by it.
+  const portalPaths = new Set();
+  for (const v of cfg.portal ? [cfg.portal.home, ...(cfg.portal.parts || []).map((x) => x && x.href)] : []) {
+    for (const l of ['en', 'vi']) { const h = pick(v, l); if (h && h.startsWith('/')) portalPaths.add(h.split('#')[0]); }
+  }
   const seen = new Set();
   for (const [p, html] of pages) {
     const relPage = path.relative(build, p).split(path.sep).join('/');
@@ -41,7 +47,7 @@ export function checkLinks(cfg) {
       if (/^([a-z][a-z0-9+.-]*:|\/\/)/i.test(href)) continue;
       let url;
       try { url = new URL(href, pageUrl); } catch { continue; }
-      if (!url.pathname.startsWith(cfg.baseUrl)) continue;
+      if (!url.pathname.startsWith(cfg.baseUrl) || portalPaths.has(url.pathname)) continue;
       let rel;
       try { rel = decodeURIComponent(url.pathname.slice(cfg.baseUrl.length)); } catch { rel = url.pathname.slice(cfg.baseUrl.length); }
       const add = (why) => {

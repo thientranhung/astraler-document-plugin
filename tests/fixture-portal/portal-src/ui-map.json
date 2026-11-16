@@ -1,0 +1,4 @@
+{ "screens": {
+  "orders": { "title": "Orders", "requirements": ["REQ-1", "REQ-2"], "states": [{ "object": "Order", "label": "Waiting" }, { "object": "Order", "label": "Shipped" }] },
+  "refund": { "title": "Refund", "requirements": ["REQ-3"], "states": [{ "object": "Refund", "label": "Refund pending" }] }
+} }

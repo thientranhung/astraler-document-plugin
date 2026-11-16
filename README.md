@@ -70,6 +70,7 @@ One file at the root of the target repo, `astra-docs.config.json`:
 | `i18n.base` | main branch | Git ref that decides which pages are new or changed for the translation rule. doc-init picks origin's default branch, else `main` or `master`, else `HEAD`. A ref that does not exist falls back to `HEAD` with a warning. Separate from `review.base`, which stays `HEAD` |
 | `i18n.missing` | `error` | `error`: a page without a translation fails the check. `warn`, for a repo still being translated: only a new or changed page without a translation fails, older untouched ones are listed. doc-init sets `warn` when it finds one language only |
 | `docsVersion`, `docsStatus` | empty | One version for the whole documentation set, for example `4.0.0` and `draft`. Shown in the navbar, the footer and `llms.txt`/`llms-full.txt`, in both languages. Empty: no label. This is not Docusaurus versioning; there is one current set. `scripts/version.mjs stamp` records the version and a hash of each page in `astra-docs.version.json`, and doc-check warns when pages changed since without a bump |
+| `portal` | `null` | Astra Project Portal: Portal Home and the project's parts, with a Project menu in the docs navbar. See the section below |
 | `docsChangelog` | empty | File, from the repo root, that must have an entry for each `docsVersion`; doc-check warns and `stamp` refuses when it does not. Empty: not checked |
 | `url`, `baseUrl` | `http://localhost`, `/` | Where the site is served |
 | `repoUrl` | empty | For example `https://github.com/org/repo/blob/main`. Links that leave `source` point here; when empty they become plain text |
@@ -106,6 +107,42 @@ With `mobile-dev` on, doc-check runs its rules (`scripts/mobile.mjs`) on dev spe
 `product` is for requirement docs, often before code exists: requirements by area, non-functional requirements, non-goals, the planned data model and architecture, decisions. It needs `requirements` (files in the repo) and takes `decisions`; the review checks its pages against those documents, not against code. doc-check runs its rules (`scripts/product.mjs`): every requirement id exists in the requirement documents (`product-requirement-unknown`), and each is defined on one page only (`product-requirement-duplicate`).
 
 The standard that applies is chosen in this order: the target repo's `CLAUDE.md` and `AGENTS.md`, then the company standard from the `astraler-knowledge` MCP server when it answers, then the profile.
+
+## Astra Project Portal
+
+One entry point per project, for every role: Portal Home holds one card per part of the project (docs site, clickable wireframe, screen and state catalog, UX explainer, design tokens, design system, or any other), each with its status. A part the project has not reached yet keeps its card, marked "Not yet". The plugin frames, links and checks the parts; it does not draw wireframes or UI.
+
+Declare the parts in `portal` in `astra-docs.config.json`. A text value is a string or `{ "en": ..., "vi": ... }`; an `href` is a full URL or a path from the site root, since the parts usually live outside the docs site:
+
+```json
+"portal": {
+  "title": { "en": "Orders project", "vi": "Dự án Orders" },
+  "home": { "en": "/en/", "vi": "/" },
+  "phase": "Wireframe",
+  "requirementPages": ["product/**"],
+  "uiMap": "prototype/ui-map.json",
+  "parts": [
+    { "id": "docs", "title": "Docs site", "href": { "en": "/docs/", "vi": "/docs/vi/" }, "status": "ready" },
+    { "id": "catalog", "title": "Screen catalog", "href": "/catalog.html", "status": "ready", "source": "prototype/catalog.html", "image": "/assets/catalog.jpg" },
+    { "id": "tokens", "title": "Design tokens", "status": "not-yet", "phase": "UI design" }
+  ]
+}
+```
+
+`status` is `ready`, `draft` or `not-yet`; a ready or draft part needs an `href`. Optional per part: `summary`, `phase`, `image`, and `source` (repo files, such as the catalog's HTML, whose requirement ids are checked).
+
+What the site does with it:
+
+- The docs navbar gets a Project menu: Portal Home and every part that has a page, in the reader's language. Parts not reached yet stay off the menu.
+- Each build writes, beside the build folder, `<siteDir>/portal/index.html` and `portal/vi/index.html` (Portal Home, with the phase and `docsVersion`), and, when `requirementPages` is set, `portal/requirements.json` and `portal/vi/requirements.json` (`{ "REQ-1": { "requirement": ..., "acceptance": ... } }`, from the table rows of those pages that start with a requirement id). The build fails when the two languages define different ids. The project's own staging copies these files to where Portal Home is served.
+
+The UI map (`uiMap`) ties the UI to requirements and states, one file shared by the catalog and the UX explainer:
+
+```json
+{ "screens": { "orders": { "title": "Orders", "requirements": ["REQ-1"], "states": [{ "object": "Order", "label": "Waiting" }] } } }
+```
+
+doc-check's `portal` section checks the parts (`portal-config`), that the build wrote Portal Home (`portal-home-missing`) and that it and `requirements.json` match the config and pages as they are now (`portal-home-stale`, so a stale page is caught without a build), that both languages define the same requirement ids and each id once (`portal-requirements`), that every id in the UI map and in a part's `source` is defined on the requirement pages (`portal-ui-requirement`, `portal-part-requirement`), and that every state is a UI label of its object in the `{#names}` table (`portal-ui-state`; a label still marked *(to confirm)* is a warning). The names tables of both languages are read, so the object may be written in either; the columns are found by header (`Object` or `Đối tượng`, `UI label` or `Chữ trên app`), or set with `portal.namesColumns`, for example `{ "object": 0, "label": 2 }`. Links to Portal Home and the parts are not checked as pages of the docs site. `requirementPattern` in `portal` replaces the default `REQ-n` ids.
 
 ## Two languages
 

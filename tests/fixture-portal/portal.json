@@ -1,0 +1,8 @@
+{ "title": { "en": "Orders project", "vi": "Dự án Orders" }, "home": { "en": "/en/", "vi": "/" }, "phase": { "en": "Wireframe", "vi": "Wireframe" },
+  "requirementPages": ["product/**"], "uiMap": "portal-src/ui-map.json",
+  "parts": [
+    { "id": "docs", "title": { "en": "Docs site", "vi": "Site tài liệu" }, "href": { "en": "/docs/", "vi": "/docs/vi/" }, "status": "ready", "phase": "PRD", "summary": { "en": "Read by role, look up by id.", "vi": "Đọc theo vai, tra theo mã." } },
+    { "id": "catalog", "title": { "en": "Screen catalog", "vi": "Catalog màn hình" }, "href": { "en": "/en/catalog.html", "vi": "/catalog.html" }, "status": "ready", "phase": "Wireframe", "source": "prototype/catalog.html", "image": "/assets/catalog.jpg" },
+    { "id": "wireframe", "title": { "en": "Clickable wireframe", "vi": "Wireframe bấm thử" }, "href": { "en": "/en/app.html", "vi": "/app.html" }, "status": "draft", "phase": "Wireframe" },
+    { "id": "tokens", "title": { "en": "Design tokens", "vi": "Design token" }, "status": "not-yet", "phase": "UI design" }
+  ] }

@@ -9,7 +9,20 @@
 - The knowledge base has no standard yet for UI/UX docs for designers, a dev-spec template (2.2) or UA (3.1). Revisit the profiles when one appears.
 - Confluence channel: follow the company rules for documents in the project space (the folder tree of the mobile project document structure, plain English, the PM approves before a page is filed, old versions move to Archive).
 - Confluence channel, two-way. Confluence has no Mermaid and no MDX, so its pages are written for Confluence, not mirrored: a diagram or interactive part becomes a short summary plus a link to the same section on the online astra-docs site (or an image when there is no site). Edits made on Confluence come back as a change to review. When both sides changed a page, neither wins on its own: the user decides.
+- Portal: a check that the design system uses only declared design tokens, once a project has tokens (no format chosen yet).
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
+
+## 0.9.0 (2026-11-16)
+
+Astra Project Portal: one entry point per project, for every role. The plugin frames, links and checks the parts; it does not draw wireframes or UI.
+
+- New config block `portal`: Portal Home's title, where it is served per language, the project's phase, and the parts (docs site, clickable wireframe, screen catalog, UX explainer, design tokens, design system, or any other), each with a title, an `href`, a status (`ready`, `draft`, `not-yet`) and optionally a phase, a summary, an image and a source file. It is a config block, not a role profile: a profile describes readers and their pages, and the portal spans every role.
+- The docs navbar gets a Project menu with Portal Home and every part that has a page, in both languages. Parts not reached yet stay off the menu. A project could not add these links before, because `doc-init --update` replaces `docusaurus.config.js`.
+- Each build writes Portal Home to `<siteDir>/portal/index.html` and `portal/vi/index.html`, beside the build: one card per part, "Not yet" cards included, with the phase and `docsVersion`. The project's staging copies them to where the portal is served.
+- `portal.requirementPages` (globs in the docs folder): each build writes `requirements.json` per language from the table rows that start with a requirement id, with the requirement and its acceptance criteria. The build fails when the languages define different ids.
+- A shared UI map format (`portal.uiMap`): screens with their requirement ids and their states (`object` and `label`), for the catalog and the UX explainer of any project.
+- doc-check gets a `portal` section: `portal-config`, `portal-home-missing`, `portal-home-stale` (Portal Home or `requirements.json` older than the config and pages, caught without a build), `portal-requirements` (also an id defined twice), `portal-ui-requirement`, `portal-part-requirement`, `portal-ui-state`, and the warning `portal-ui-state-unconfirmed` for a label still to confirm. States are matched against the names tables of both languages, so a Vietnamese original with translated headers and objects works. Links to Portal Home and the parts are not reported as broken links of the docs site.
+- The design profile's names table gains an Object column, since two objects can share a state name. The UI label column is what the portal check reads.
 
 ## 0.8.0 (2026-11-16)
 

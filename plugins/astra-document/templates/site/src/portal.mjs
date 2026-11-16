@@ -1,0 +1,150 @@
+// Astra Project Portal: one entry point per project. The parts (docs site, clickable wireframe, screen
+// catalog, UX explainer, design tokens, design system, or any other) and their status are declared in
+// "portal" in astra-docs.config.json. The plugin frames, links and checks the parts; it does not draw them.
+// Used by the site (navbar links), by scripts/portal.mjs (checks, Portal Home). Node builtins only.
+//
+//   "portal": {
+//     "title": "Orders",                                   optional, defaults to the site title
+//     "home": { "en": "/en/", "vi": "/" },                 where Portal Home is served, per language
+//     "phase": "wireframe",                                optional, the phase the project is in
+//     "parts": [{ "id": "catalog", "title": { "en": "Screen catalog", "vi": "Catalog màn hình" },
+//                 "href": { "en": "/en/catalog.html", "vi": "/catalog.html" }, "status": "ready",
+//                 "phase": "wireframe", "summary": { "en": "...", "vi": "..." }, "image": "/img/catalog.jpg" }]
+//   }
+// A text value is a string (both languages) or { "en": ..., "vi": ... }.
+
+export const PART_STATUS = ['ready', 'draft', 'not-yet'];
+export const LOCALES = ['en', 'vi'];
+
+const T = {
+  en: { menu: 'Project', home: 'Project home', draft: 'draft', ready: 'Ready', 'not-yet': 'Not yet', phase: 'Phase', docsVersion: 'Docs version' },
+  vi: { menu: 'Dự án', home: 'Trang dự án', draft: 'nháp', ready: 'Sẵn sàng', 'not-yet': 'Chưa có', phase: 'Giai đoạn', docsVersion: 'Phiên bản tài liệu' },
+};
+export const portalText = (locale) => T[locale] || T.en;
+T.en.draftStatus = 'Draft';
+T.vi.draftStatus = 'Bản nháp';
+
+// The value of a text field in one language: a string, or the language's entry, else English.
+export function pick(v, locale) {
+  if (v == null) return '';
+  if (typeof v === 'string') return v;
+  return v[locale] ?? v.en ?? Object.values(v)[0] ?? '';
+}
+
+// The site's own address in a language, so the docs part is not linked from its own navbar.
+const ownPath = (cfg, locale) => `${cfg.baseUrl}${locale === 'vi' ? 'vi/' : ''}`;
+const escHtml = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+// A raw link: Docusaurus would put its baseUrl in front of a path in a navbar href, and the parts live
+// outside the docs site (above its baseUrl).
+const linkItem = (label, href) => ({ type: 'html', value: `<a class="dropdown__link" href="${escHtml(href)}">${escHtml(label)}</a>` });
+
+// Navbar items for one language: a "Project" menu with Portal Home and every part that has a page.
+// Parts that are "not-yet" stay off the menu (Portal Home shows them). Empty when there is no portal.
+export function portalNavItems(cfg, locale) {
+  const p = cfg.portal;
+  if (!p || !Array.isArray(p.parts)) return [];
+  const t = portalText(locale);
+  const items = [];
+  const home = pick(p.home, locale);
+  if (home) items.push(linkItem(t.home, home));
+  for (const part of p.parts) {
+    const href = pick(part.href, locale);
+    if (!href || part.status === 'not-yet' || href === ownPath(cfg, locale)) continue;
+    items.push(linkItem(`${pick(part.title, locale)}${part.status === 'draft' ? ` (${t.draft})` : ''}`, href));
+  }
+  return items.length ? [{ type: 'dropdown', label: pick(p.menuLabel, locale) || t.menu, position: 'left', items }] : [];
+}
+
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const DEFAULT_REQUIREMENT_PATTERN = '\\bREQ-\\d+\\b';
+export const requirementRegex = (cfg) => new RegExp((cfg.portal && cfg.portal.requirementPattern) || DEFAULT_REQUIREMENT_PATTERN);
+
+// Requirements defined on a page: table rows whose first cell is exactly an id. The second cell is the
+// requirement, the third (when there is one) its acceptance criteria. Code fences are skipped.
+// onDup(id) is called for an id defined a second time on the page.
+export function requirementRows(text, idRegex, onDup) {
+  const out = {};
+  const whole = new RegExp(`^(?:${idRegex.source.replace(/^\\b|\\b$/g, '')})$`);
+  let fence = false;
+  for (const line of text.split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) { fence = !fence; continue; }
+    if (fence || !/^\s*\|/.test(line)) continue;
+    const cells = line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+    const id = cells[0].replace(/^`|`$/g, '').replace(/^\*\*|\*\*$/g, '');
+    if (cells.length >= 2 && whole.test(id)) {
+      if (id in out && onDup) onDup(id);
+      out[id] = { requirement: cells[1], acceptance: cells[2] || '' };
+    }
+  }
+  return out;
+}
+
+// requirements.json text: ids in natural order (REQ-2 before REQ-10), so the build and the check agree.
+export function requirementsJson(reqs) {
+  const keys = Object.keys(reqs).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  return `${JSON.stringify(Object.fromEntries(keys.map((k) => [k, reqs[k]])), null, 2)}\n`;
+}
+
+// Portal Home for one language: a standalone page with one card per part, "Not yet" parts included.
+export function renderPortalHome(cfg, locale) {
+  const p = cfg.portal;
+  const t = portalText(locale);
+  const title = pick(p.title, locale) || cfg.title;
+  const other = locale === 'vi' ? 'en' : 'vi';
+  const otherHome = typeof p.home === 'object' && p.home ? p.home[other] : '';
+  const meta = [
+    p.phase ? `${t.phase}: ${esc(pick(p.phase, locale))}` : '',
+    cfg.docsVersion ? `${t.docsVersion} ${esc(cfg.docsVersion)}${cfg.docsStatus ? ` (${esc(cfg.docsStatus)})` : ''}` : '',
+  ].filter(Boolean).join(' · ');
+  const statusLabel = { ready: t.ready, draft: t.draftStatus, 'not-yet': t['not-yet'] };
+  const cards = (p.parts || []).map((part) => {
+    const href = pick(part.href, locale);
+    const live = part.status !== 'not-yet' && href;
+    const img = part.image ? `<div class="shot" style="background-image:url('${esc(pick(part.image, locale))}')"></div>` : '';
+    const body = `${img}<div class="text"><h2>${esc(pick(part.title, locale))}</h2>${part.summary ? `<p>${esc(pick(part.summary, locale))}</p>` : ''}<div class="tags"><span class="status ${esc(part.status)}">${esc(statusLabel[part.status] || part.status)}</span>${part.phase ? `<span class="phase">${esc(pick(part.phase, locale))}</span>` : ''}</div></div>`;
+    return live ? `<a class="card" href="${esc(href)}">${body}</a>` : `<div class="card off" aria-disabled="true">${body}</div>`;
+  }).join('\n    ');
+  return `<!doctype html>
+<html lang="${locale}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="astra-document portal">
+<title>${esc(title)}</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f6f7f8;color:#1c1e21;line-height:1.5}
+  .wrap{max-width:1080px;margin:0 auto;padding:40px 24px}
+  header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:28px}
+  h1{font-size:30px}
+  .meta{color:#525860;font-size:14px;margin-top:4px}
+  .lang{font-size:14px;color:#1c1e21}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+  .card{display:flex;flex-direction:column;background:#fff;border:1px solid #dadde1;border-radius:12px;overflow:hidden;color:inherit;text-decoration:none}
+  a.card:hover{border-color:#1c1e21}
+  a.card:focus-visible{outline:2px solid #2e8555;outline-offset:2px}
+  .card.off{opacity:.6}
+  .shot{aspect-ratio:16/9;background:#eceef0 center/cover no-repeat;border-bottom:1px solid #dadde1}
+  .text{padding:14px 16px 16px}
+  h2{font-size:18px;margin-bottom:4px}
+  p{font-size:14px;color:#525860}
+  .tags{display:flex;gap:8px;margin-top:10px;font-size:12px}
+  .tags span{border:1px solid #dadde1;border-radius:999px;padding:1px 8px;color:#525860}
+  .status.ready{border-color:#2e8555;color:#2e8555}
+  .status.draft{border-color:#a96b00;color:#a96b00}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>${esc(title)}</h1>${meta ? `<p class="meta">${meta}</p>` : ''}</div>
+    ${otherHome ? `<a class="lang" href="${esc(otherHome)}" hreflang="${other}">${other === 'vi' ? 'Tiếng Việt' : 'English'}</a>` : ''}
+  </header>
+  <main class="grid">
+    ${cards}
+  </main>
+</div>
+</body>
+</html>
+`;
+}
