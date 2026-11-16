@@ -135,6 +135,24 @@ function quoteOnPage(cfg, page, quote) {
   return q.length >= 8 && text.includes(q);
 }
 
+// The page line that held the quote when Codex raised it. A quote that is only a label (a table row's
+// first cell) stays on the page after the row is corrected; the finding counts as fixed once that line
+// has changed. Null when the quote spans lines.
+function contextOf(cfg, page, quote) {
+  const f = path.join(cfg.originalDir, page);
+  if (!fs.existsSync(f)) return null;
+  const q = normalize(quote);
+  const line = fs.readFileSync(f, 'utf8').split('\n').find((l) => normalize(l).includes(q));
+  return line ? normalize(line) : null;
+}
+
+// Still unfixed: the quote is on the page, and so is the line it stood in (when that was recorded).
+function stillOnPage(cfg, f) {
+  if (!quoteOnPage(cfg, f.page, f.quote)) return false;
+  if (!f.context) return true;
+  return normalize(fs.readFileSync(path.join(cfg.originalDir, f.page), 'utf8')).includes(f.context);
+}
+
 function callCodex(cfg, state, pages) {
   const prompt = fs.readFileSync(path.join(HERE, 'review-prompt.md'), 'utf8')
     .replace('{{PAGES}}', pages.map((p) => `- ${cfg.originalRel}/${p}\n  check against: ${reviewSources(cfg, pageProfile(cfg, p))}`).join('\n'))
@@ -217,12 +235,21 @@ function runRound(cfg, state, pages) {
   }
   // Answers from earlier rounds on these pages have now been looked at again.
   const earlier = state.findings.filter((f) => pages.includes(f.page) && f.round < state.round && ['fixed', 'rejected'].includes(f.status) && !f.confirmedInRound);
+  // A point already deferred to a ticket or escalated to a person, raised again under a new id: it keeps
+  // that answer, so it is not answered and listed twice. Codex is not told about it, so its next look
+  // stays unbiased.
+  const settled = state.findings.filter((f) => pages.includes(f.page) && f.round < state.round && ['deferred', 'escalated'].includes(f.status));
+  const same = (e, f) => normalize(e.quote) === normalize(f.quote) || (e.kind === f.kind && overlap(e.quote, f.quote) >= 0.5);
   let n = 0;
   for (const f of found) {
-    const repeat = earlier.find((e) => e.status === 'rejected' && (normalize(e.quote) === normalize(f.quote) || (e.kind === f.kind && overlap(e.quote, f.quote) >= 0.5)));
+    const repeat = earlier.find((e) => e.status === 'rejected' && same(e, f));
+    const carry = !repeat && settled.find((e) => same(e, f));
+    const root = carry ? (carry.carriedFrom || carry.id) : '';
     state.findings.push({
       id: `CX-${state.tag}-${state.round}.${++n}`, round: state.round, page: f.page, quote: f.quote, kind: f.kind, severity: f.severity,
-      problem: f.problem, evidence: f.evidence, status: 'open', reason: '', replyEvidence: '', repeatOf: repeat ? repeat.id : '',
+      problem: f.problem, evidence: f.evidence, status: carry ? carry.status : 'open', reason: carry ? `raised again; keeps the answer of ${root}` : '', replyEvidence: '', repeatOf: repeat ? repeat.id : '',
+      context: contextOf(cfg, f.page, f.quote),
+      ...(carry ? { carriedFrom: root, ...(carry.ticket ? { ticket: carry.ticket, by: carry.by } : {}) } : {}),
     });
     if (repeat) repeat.raisedAgain = true;
   }
@@ -249,7 +276,7 @@ function evaluate(cfg, state) {
   for (const f of state.findings) {
     const where = `${cfg.originalRel}/${f.page}`;
     const add = (message) => problems.push({ rule: `review-${f.severity}`, file: where, line: 0, message: `${f.id} ${message}` });
-    if (f.status === 'fixed' && quoteOnPage(cfg, f.page, f.quote)) { add(`is marked fixed but the quoted passage is still on the page: "${f.quote}"`); continue; }
+    if (f.status === 'fixed' && stillOnPage(cfg, f)) { add(`is marked fixed but the quoted passage is still on the page, in an unchanged line: "${f.quote}"`); continue; }
     if (f.severity !== 'blocker') {
       if (f.status === 'open') notes.push(`${f.id} (${f.severity}) on ${where} has no response yet: ${f.problem}`);
       continue;
@@ -258,7 +285,8 @@ function evaluate(cfg, state) {
     if (f.status === 'open') add(`needs a response: ${f.problem} | quote: "${f.quote}" | evidence: ${f.evidence}`);
     else if (f.status === 'escalated' || f.status === 'deferred') {
       pointsText ??= openPoints();
-      if (!pointsText.includes(f.id)) add(`is marked ${f.status} but its id is not on any published page; add it to the open-points page`);
+      // A point raised again keeps the answer of the first finding, whose id is the one on the page.
+      if (!pointsText.includes(f.carriedFrom || f.id)) add(`is marked ${f.status} but its id is not on any published page; add it to the open-points page`);
       else notes.push(f.status === 'deferred' ? `${f.id} is deferred to ${f.ticket} by ${f.by}` : `${f.id} is escalated to a human decision`);
     } else if (f.status === 'rejected') {
       if (!f.replyEvidence.trim()) add('was rejected without evidence; give the code that supports the page with --evidence');
@@ -274,8 +302,10 @@ function evaluate(cfg, state) {
 }
 
 function finish(cfg, state, evaluation) {
-  const escalated = state.findings.filter((f) => f.status === 'escalated' && f.severity === 'blocker').length;
-  const deferred = state.findings.filter((f) => f.status === 'deferred' && f.severity === 'blocker');
+  // A point raised again under a new id counts once, under its first id.
+  const points = (status) => state.findings.filter((f) => f.status === status && f.severity === 'blocker' && !f.carriedFrom);
+  const escalated = points('escalated').length;
+  const deferred = points('deferred');
   state.closed = true;
   const parts = [
     escalated ? `${escalated} blocker(s) escalated to a human decision` : '',
@@ -356,7 +386,7 @@ function respond(cfg, opt) {
   const f = state?.findings.find((x) => x.id === id);
   if (!f) throw new Stop(2, `no review record has a finding ${id}`);
   if (state.closed && f.severity === 'blocker') throw new Stop(2, `${id} is a blocker in a review that is already closed`);
-  if (status === 'fixed' && quoteOnPage(cfg, f.page, f.quote)) throw new Stop(2, `${id} cannot be marked fixed: the quoted passage is still on ${cfg.originalRel}/${f.page}: "${f.quote}"`);
+  if (status === 'fixed' && stillOnPage(cfg, f)) throw new Stop(2, `${id} cannot be marked fixed: the quoted passage is still on ${cfg.originalRel}/${f.page}, in the same line as when it was raised: "${f.quote}"`);
   if (!opt.reason) throw new Stop(2, 'a response needs --reason');
   if (status === 'rejected' && !opt.evidence) throw new Stop(2, 'rejecting a finding needs --evidence: the code that supports what the page says');
   if (status === 'escalated') {

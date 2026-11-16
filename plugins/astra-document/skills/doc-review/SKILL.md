@@ -64,7 +64,7 @@ Each Codex call uses the ChatGPT quota of whoever is logged in to the `codex` CL
    When the owner of the docs decides that a blocker will be fixed later (by someone else, under a ticket), defer it instead. Add a row with the finding id and the ticket to the open-points page (or a known-problems section), then:
    `review.mjs respond <id> deferred --ticket <key> --by "<who decided>" --reason "..."`
 
-   It is allowed in any round, but only on the owner's decision: ask the user, and never defer on your own to get past the gate. The gate then passes, its result line names the tickets, and the row tells readers the page has a known problem until the ticket is done.
+   When Codex raises a deferred or escalated point again in a later round, under a new id, the new finding keeps that answer by itself (the report says so); do not answer it again. It is allowed in any round, but only on the owner's decision: ask the user, and never defer on your own to get past the gate. The gate then passes, its result line names the tickets, and the row tells readers the page has a known problem until the ticket is done.
 
    A review passes when no blocker is left. Major and minor findings do not block it; the pass line counts the ones still without a response. Answer them, also after the close: the answer is written into the review's report, and the result of the closed review stays as it was.
 
@@ -75,7 +75,7 @@ Old pages that were never reviewed tend to yield new findings each time Codex re
 | Rule | Why |
 |---|---|
 | A finding is dropped unless it names a reviewed page, quotes text that is on that page, and gives evidence. Dropped findings are listed in the record | Codex can misquote or wander off the pages it was given |
-| `fixed` fails while the quoted passage is still on the page | A response is checked against the page |
+| `fixed` fails while the quoted passage is still on the page in the same line as when it was raised. A quote that is only a label (a table row's first cell) passes once the rest of its line has changed | A response is checked against the page |
 | `rejected` needs `--evidence`, and holds only after Codex has looked again | The writer cannot overrule the reviewer alone |
 | `escalated` needs the finding id on a published page, and is accepted only after a repeat or the last round | The disagreement is written where a person will read it |
 | `deferred` needs `--ticket`, `--by` and the finding id on a published page | A fix put off by the owner stays traceable and visible to readers |

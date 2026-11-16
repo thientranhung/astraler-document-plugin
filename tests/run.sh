@@ -950,6 +950,27 @@ RV gate > "$WORK/review-19d.log" 2>&1 && has review-19d.log 'passed with 1 block
 grep -q 'Response: deferred to IN-417, decided by the owner' "$REPO"/astra-docs/reviews/*.md && ok "the report records the ticket and who decided" || bad "the report records the ticket and who decided"
 G checkout -q HEAD -- docs/index.md; rm -rf "$REPO/docs/ops" "$REPO/$VI/ops"; setcfg review '{"codex":"off"}'
 
+echo "20. a deferred point raised again keeps its answer; a fixed table row whose label stays"
+setcfg review '{"codex":"optional","maxRounds":3}'; closeall
+mkdir -p "$REPO/docs/ops" "$REPO/$VI/ops"
+printf -- '---\ntitle: Jobs\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\nThe nightly import retries five times.\n\n| Task | How |\n|---|---|\n| Run Core against local Postgres | use SQLite in memory |\n' > "$REPO/docs/ops/jobs.md"; syncvi ops/jobs.md
+n=$(calls)
+printf '{"summary":"x","pages_reviewed":["docs/ops/jobs.md"],"findings":[{"page":"docs/ops/jobs.md","quote":"retries five times","kind":"not-in-code","severity":"blocker","problem":"No retry.","evidence":"worker.go:1"},{"page":"docs/ops/jobs.md","quote":"Run Core against local Postgres","kind":"contradicts-code","severity":"blocker","problem":"The test setup uses Postgres, not SQLite.","evidence":"compose.yaml:3"}]}\n' > "$WORK/codex-out.json.$((n + 1))"
+printf '{"summary":"x","pages_reviewed":["docs/ops/jobs.md"],"findings":[{"page":"docs/ops/jobs.md","quote":"The nightly import retries five times","kind":"not-in-code","severity":"blocker","problem":"Still no retry.","evidence":"worker.go:1"}]}\n' > "$WORK/codex-out.json.$((n + 2))"
+RV run --pages ops/jobs.md > "$WORK/review-20.log" 2>&1
+ids=$(node -e 'const fs=require("fs"),d=process.argv[1];const s=fs.readdirSync(d).filter(x=>x.endsWith(".json")).map(x=>JSON.parse(fs.readFileSync(d+"/"+x))).find(s=>!s.closed);console.log(s.findings.map(f=>f.id).join(" "))' "$REPO/astra-docs/reviews")
+A=${ids%% *}; B=${ids##* }
+RV respond "$B" fixed --reason "row corrected" > "$WORK/review-20a.log" 2>&1; code=$?
+[ $code -eq 2 ] && has review-20a.log 'in the same line as when it was raised' "fixed is refused while the row is unchanged" || bad "fixed refused while the row is unchanged (exit $code)"
+sed -i '' 's/use SQLite in memory/docker compose up postgres/' "$REPO/docs/ops/jobs.md"; syncvi ops/jobs.md
+RV respond "$B" fixed --reason "row corrected" > "$WORK/review-20b.log" 2>&1 && ok "fixed is accepted once the row changed, though its label stays" || { bad "fixed accepted once the row changed"; cat "$WORK/review-20b.log"; }
+printf '\n## Known problems {#known-problems}\n\n| # | Finding | Ticket |\n|---|---|---|\n| 1 | %s | IN-420 |\n' "$A" >> "$REPO/docs/index.md"
+RV respond "$A" deferred --ticket IN-420 --by "the owner" --reason "later" > /dev/null 2>&1
+RV auto > "$WORK/review-20c.log" 2>&1; code=$?
+[ $code -eq 0 ] && has review-20c.log 'passed with 1 blocker(s) deferred to tickets (IN-420)' "a deferred point raised again under a new id keeps its answer and counts once" || { bad "a deferred point raised again keeps its answer (exit $code)"; cat "$WORK/review-20c.log"; }
+grep -q "raised again; keeps the answer of $A" "$REPO"/astra-docs/reviews/*.md && ok "the report says which answer it kept" || bad "the report says which answer it kept"
+G checkout -q HEAD -- docs/index.md; rm -rf "$REPO/docs/ops" "$REPO/$VI/ops"; setcfg review '{"codex":"off"}'
+
 echo
 [ $fail -eq 0 ] && echo "ALL PASS (logs in $WORK)" || echo "FAILED (logs in $WORK)"
 exit $fail
