@@ -129,7 +129,7 @@ Declare the parts in `portal` in `astra-docs.config.json`. A text value is a str
 }
 ```
 
-`status` is `ready`, `draft` or `not-yet`; a ready or draft part needs an `href`. Optional per part: `summary`, `phase`, `image`, and `source` (repo files, such as the catalog's HTML, whose requirement ids are checked).
+`status` is `ready`, `draft` or `not-yet`; a ready or draft part needs an `href`. A plain `href` is used for both languages; that suits a project that serves each language at the same path (by a cookie, say). A project with a page per language gives `{ "en": "/en/catalog.html", "vi": "/catalog.html" }`. The docs part is left off the docs navbar whichever form it uses. `phase` (of the portal or a part) is text, or one of the ids `prd`, `wireframe`, `ui-design`, `dev-handoff`, which are shown as a label in each language. Optional per part: `summary`, `phase`, `image`, and `source` (repo files, such as the catalog's HTML, whose requirement ids are checked).
 
 What the site does with it:
 

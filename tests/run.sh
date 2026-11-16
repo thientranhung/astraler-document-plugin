@@ -825,6 +825,15 @@ has repo/astra-docs/build/index.html 'Project home' "the docs navbar has the Pro
 has repo/astra-docs/build/index.html 'href=/en/catalog.html>Screen catalog</a>' "the menu links to a part outside the docs site"
 hasnt repo/astra-docs/build/index.html 'Design tokens' "a part not reached yet stays off the menu"
 has repo/astra-docs/build/vi/index.html 'Wireframe bấm thử (nháp)' "the Vietnamese menu uses Vietnamese labels and marks drafts"
+has repo/astra-docs/portal/vi/index.html '<span class="phase">Thiết kế UI</span>' "a known phase id gets its label in each language"
+has repo/astra-docs/portal/index.html '<span class="phase">UI design</span>' "and in English"
+node --input-type=module -e "
+import { portalNavItems } from '$PLUGIN/templates/site/src/portal.mjs';
+const cfg = { baseUrl: '/docs/', portal: { parts: [{ id: 'docs', title: 'Docs', href: '/docs/', status: 'ready' }, { id: 'c', title: 'Catalog', href: '/c.html', status: 'ready' }] } };
+for (const l of ['en', 'vi']) console.log(l, portalNavItems(cfg, l)[0].items.map((i) => i.value).join(' '));
+" > "$WORK/portal-nav.log" 2>&1
+hasnt portal-nav.log 'href="/docs/"' "the docs part with one href for both languages stays off the menu in both languages"
+has portal-nav.log 'vi <a class="dropdown__link" href="/c.html">' "other parts stay on the Vietnamese menu"
 hasnt check-15c.log '[broken-link]' "links to the parts are not broken links under the default base URL"
 node -e 'const fs=require("fs"),f=process.argv[1],c=JSON.parse(fs.readFileSync(f));c.portal.parts[3].status="draft";c.portal.parts[3].href="/tokens.html";fs.writeFileSync(f,JSON.stringify(c,null,2))' "$REPO/astra-docs.config.json"
 node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-15d.log" 2>&1

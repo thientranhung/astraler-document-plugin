@@ -31,8 +31,18 @@ export function pick(v, locale) {
   return v[locale] ?? v.en ?? Object.values(v)[0] ?? '';
 }
 
-// The site's own address in a language, so the docs part is not linked from its own navbar.
-const ownPath = (cfg, locale) => `${cfg.baseUrl}${locale === 'vi' ? 'vi/' : ''}`;
+// The site's own addresses, so the docs part is not linked from its own navbar in either language, whether
+// its href names one address for both languages or one per language.
+const ownPaths = (cfg) => [cfg.baseUrl, `${cfg.baseUrl}vi/`];
+
+// Phases the portal knows by id get a label in each language; any other value is shown as written.
+const PHASES = {
+  prd: { en: 'PRD', vi: 'PRD' },
+  wireframe: { en: 'Wireframe', vi: 'Wireframe' },
+  'ui-design': { en: 'UI design', vi: 'Thiết kế UI' },
+  'dev-handoff': { en: 'Dev handoff', vi: 'Bàn giao dev' },
+};
+export const phaseLabel = (v, locale) => { const s = pick(v, locale); return PHASES[s] ? PHASES[s][locale] || PHASES[s].en : s; };
 const escHtml = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 // A raw link: Docusaurus would put its baseUrl in front of a path in a navbar href, and the parts live
 // outside the docs site (above its baseUrl).
@@ -49,7 +59,7 @@ export function portalNavItems(cfg, locale) {
   if (home) items.push(linkItem(t.home, home));
   for (const part of p.parts) {
     const href = pick(part.href, locale);
-    if (!href || part.status === 'not-yet' || href === ownPath(cfg, locale)) continue;
+    if (!href || part.status === 'not-yet' || ownPaths(cfg).includes(href)) continue;
     items.push(linkItem(`${pick(part.title, locale)}${part.status === 'draft' ? ` (${t.draft})` : ''}`, href));
   }
   return items.length ? [{ type: 'dropdown', label: pick(p.menuLabel, locale) || t.menu, position: 'left', items }] : [];
@@ -93,7 +103,7 @@ export function renderPortalHome(cfg, locale) {
   const other = locale === 'vi' ? 'en' : 'vi';
   const otherHome = typeof p.home === 'object' && p.home ? p.home[other] : '';
   const meta = [
-    p.phase ? `${t.phase}: ${esc(pick(p.phase, locale))}` : '',
+    p.phase ? `${t.phase}: ${esc(phaseLabel(p.phase, locale))}` : '',
     cfg.docsVersion ? `${t.docsVersion} ${esc(cfg.docsVersion)}${cfg.docsStatus ? ` (${esc(cfg.docsStatus)})` : ''}` : '',
   ].filter(Boolean).join(' · ');
   const statusLabel = { ready: t.ready, draft: t.draftStatus, 'not-yet': t['not-yet'] };
@@ -101,7 +111,7 @@ export function renderPortalHome(cfg, locale) {
     const href = pick(part.href, locale);
     const live = part.status !== 'not-yet' && href;
     const img = part.image ? `<div class="shot" style="background-image:url('${esc(pick(part.image, locale))}')"></div>` : '';
-    const body = `${img}<div class="text"><h2>${esc(pick(part.title, locale))}</h2>${part.summary ? `<p>${esc(pick(part.summary, locale))}</p>` : ''}<div class="tags"><span class="status ${esc(part.status)}">${esc(statusLabel[part.status] || part.status)}</span>${part.phase ? `<span class="phase">${esc(pick(part.phase, locale))}</span>` : ''}</div></div>`;
+    const body = `${img}<div class="text"><h2>${esc(pick(part.title, locale))}</h2>${part.summary ? `<p>${esc(pick(part.summary, locale))}</p>` : ''}<div class="tags"><span class="status ${esc(part.status)}">${esc(statusLabel[part.status] || part.status)}</span>${part.phase ? `<span class="phase">${esc(phaseLabel(part.phase, locale))}</span>` : ''}</div></div>`;
     return live ? `<a class="card" href="${esc(href)}">${body}</a>` : `<div class="card off" aria-disabled="true">${body}</div>`;
   }).join('\n    ');
   return `<!doctype html>

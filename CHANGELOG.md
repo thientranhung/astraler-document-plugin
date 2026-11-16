@@ -12,6 +12,14 @@
 - Portal: a check that the design system uses only declared design tokens, once a project has tokens (no format chosen yet).
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
 
+## 0.9.1 (2026-11-16)
+
+Fixes from the first portal trial on a real project.
+
+- The docs part stayed on the Vietnamese Project menu when its `href` was one path for both languages. It is now left off in both.
+- The phase ids `prd`, `wireframe`, `ui-design` and `dev-handoff` show as labels in each language on Portal Home ("UI design", "Thiết kế UI"). Any other value shows as written.
+- The README says that a plain `href` serves both languages and that `{ "en": ..., "vi": ... }` gives a page per language.
+
 ## 0.9.0 (2026-11-16)
 
 Astra Project Portal: one entry point per project, for every role. The plugin frames, links and checks the parts; it does not draw wireframes or UI.
