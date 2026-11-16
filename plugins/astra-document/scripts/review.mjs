@@ -9,6 +9,9 @@
 //   node review.mjs run --pages a.md b.md     start a new review of the given pages (paths under source)
 //   node review.mjs run --all                 start a new review of every published page
 //   node review.mjs respond <id> fixed|rejected|escalated --reason "..." [--evidence "..."]
+//   node review.mjs respond <id> deferred --ticket <key> --by "<who decided>" --reason "..."
+//                                             the owner put the fix off to a ticket: allowed in any round,
+//                                             once the id is on a published page (the open-points page)
 //   node review.mjs gate                      evaluate the open review without calling Codex
 //   node review.mjs status                    print the open review
 //   common: [--repo <dir>] [--config <file>] [--json]
@@ -76,7 +79,7 @@ function renderReport(cfg, s) {
       `Page: \`${cfg.originalRel}/${f.page}\`${f.repeatOf ? `. Raised again after ${f.repeatOf} was rejected.` : ''}`, '',
       `> ${f.quote.replace(/\n/g, ' ')}`, '',
       `Problem: ${f.problem}`, '', `Evidence: ${f.evidence}`, '',
-      `Response: ${f.status}${f.reason ? `. ${f.reason}` : ''}${f.replyEvidence ? ` Evidence: ${f.replyEvidence}` : ''}${f.confirmedInRound ? ` (not raised again in round ${f.confirmedInRound})` : ''}`, '');
+      `Response: ${f.status}${f.ticket ? ` to ${f.ticket}, decided by ${f.by}` : ''}${f.reason ? `. ${f.reason}` : ''}${f.replyEvidence ? ` Evidence: ${f.replyEvidence}` : ''}${f.confirmedInRound ? ` (not raised again in round ${f.confirmedInRound})` : ''}`, '');
   }
   if (s.dropped.length) {
     lines.push('## Dropped by the script', '', 'Codex output that failed a mechanical check and was not counted.', '', '| Round | Page | Quote | Why dropped |', '|---|---|---|---|');
@@ -253,10 +256,10 @@ function evaluate(cfg, state) {
     }
     if (f.raisedAgain) continue;   // superseded by the finding that repeats it
     if (f.status === 'open') add(`needs a response: ${f.problem} | quote: "${f.quote}" | evidence: ${f.evidence}`);
-    else if (f.status === 'escalated') {
+    else if (f.status === 'escalated' || f.status === 'deferred') {
       pointsText ??= openPoints();
-      if (!pointsText.includes(f.id)) add('is marked escalated but its id is not on any published page; add it to the open-points page');
-      else notes.push(`${f.id} is escalated to a human decision`);
+      if (!pointsText.includes(f.id)) add(`is marked ${f.status} but its id is not on any published page; add it to the open-points page`);
+      else notes.push(f.status === 'deferred' ? `${f.id} is deferred to ${f.ticket} by ${f.by}` : `${f.id} is escalated to a human decision`);
     } else if (f.status === 'rejected') {
       if (!f.replyEvidence.trim()) add('was rejected without evidence; give the code that supports the page with --evidence');
       else if (f.confirmedInRound) continue;
@@ -272,8 +275,13 @@ function evaluate(cfg, state) {
 
 function finish(cfg, state, evaluation) {
   const escalated = state.findings.filter((f) => f.status === 'escalated' && f.severity === 'blocker').length;
+  const deferred = state.findings.filter((f) => f.status === 'deferred' && f.severity === 'blocker');
   state.closed = true;
-  state.result = escalated ? `passed with ${escalated} blocker(s) escalated to a human decision` : 'passed';
+  const parts = [
+    escalated ? `${escalated} blocker(s) escalated to a human decision` : '',
+    deferred.length ? `${deferred.length} blocker(s) deferred to tickets (${[...new Set(deferred.map((f) => f.ticket))].join(', ')})` : '',
+  ].filter(Boolean);
+  state.result = parts.length ? `passed with ${parts.join(' and ')}` : 'passed';
   for (const p of Object.keys(state.pages)) state.pages[p] = hashOf(cfg, p);
   saveState(cfg, state);
   const unanswered = state.findings.filter((f) => f.severity !== 'blocker' && f.status === 'open').length;
@@ -342,7 +350,7 @@ export function auto(cfg, { allowCall = true } = {}) {
 
 function respond(cfg, opt) {
   const [id, status] = opt._.slice(1);
-  if (!id || !['fixed', 'rejected', 'escalated'].includes(status)) throw new Stop(2, 'usage: review.mjs respond <id> fixed|rejected|escalated --reason "..." [--evidence "..."]');
+  if (!id || !['fixed', 'rejected', 'escalated', 'deferred'].includes(status)) throw new Stop(2, 'usage: review.mjs respond <id> fixed|rejected|escalated --reason "..." [--evidence "..."], or respond <id> deferred --ticket <key> --by "<who decided>" --reason "..."');
   // Newest record first. A closed review still takes answers to its major and minor findings.
   const state = loadStates(cfg).reverse().find((s) => s.findings.some((x) => x.id === id));
   const f = state?.findings.find((x) => x.id === id);
@@ -363,7 +371,16 @@ function respond(cfg, opt) {
       throw new Stop(2, `add a row that contains ${id} to the open-points page first, with both positions and the evidence for each; then escalate it`);
     }
   }
-  Object.assign(f, { status, reason: opt.reason, replyEvidence: opt.evidence || '' });
+  if (status === 'deferred') {
+    // The owner decided to fix it later. Allowed in any round, since it is not the writer's call; it must
+    // name the ticket and the person, and stay visible on a published page until the ticket is done.
+    if (state.closed) throw new Stop(2, `${id} is in a review that is already closed`);
+    if (!opt.ticket || !opt.by) throw new Stop(2, 'deferring a finding needs --ticket <key> and --by "<who decided>": only the owner of the docs can put a fix off');
+    if (!publishedPages(cfg, excludeMatcher(cfg), cfg.originalDir).some((p) => fs.readFileSync(path.join(cfg.originalDir, p), 'utf8').includes(id))) {
+      throw new Stop(2, `add a row that contains ${id} and ${opt.ticket} to the open-points page first, so readers know the page has a known problem; then defer it`);
+    }
+  }
+  Object.assign(f, { status, reason: opt.reason, replyEvidence: opt.evidence || '', ...(status === 'deferred' ? { ticket: opt.ticket, by: opt.by } : {}) });
   delete f.confirmedInRound;
   saveState(cfg, state);
   // Say what is left, and which next step costs a Codex call.

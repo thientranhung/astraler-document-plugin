@@ -12,6 +12,10 @@
 - Portal: a check that the design system uses only declared design tokens, once a project has tokens (no format chosen yet).
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
 
+## 0.12.0 (2026-11-16)
+
+- New response `review.mjs respond <id> deferred --ticket <key> --by "<who decided>" --reason "..."`: the owner of the docs puts a blocker's fix off to a ticket. It is allowed in any round, needs the ticket, the person and the finding id on a published page (the open-points page), and the review then passes as "passed with N blocker(s) deferred to tickets (IN-417, ...)". The report records the ticket and who decided. Before, a review with blockers the owner had sent to tickets could neither close nor advance, and it blocked every new review.
+
 ## 0.11.1 (2026-11-16)
 
 - Fixed: on a site still being translated, an untranslated page (built under /vi/ from the English file) that linked to a page that does have a Vietnamese file got an unresolved-link warning and a dead link (`/vi/.../page.md/`), because Docusaurus registers that page under its translated file. The link now goes to the page's URL. The reverse case, a translated page linking to an untranslated one, already worked. Run `doc-init --update` to get the fix.

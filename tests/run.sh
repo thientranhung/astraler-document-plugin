@@ -934,6 +934,22 @@ has repo/astra-docs/portal/vi/index.html '<a href="../" hreflang="en" lang="en">
 has repo/astra-docs/portal/vi/index.html '<a href="/docs/vi/">Tài liệu</a>' "Portal Home links to the docs in its language"
 G rm -rq docs/ops > /dev/null; G commit -qm "drop the page"; cp "$WORK/config.before-18" "$REPO/astra-docs.config.json"; rm -rf "$REPO/astra-docs/portal"
 
+echo "19. a blocker deferred to a ticket by the owner"
+setcfg review '{"codex":"optional"}'; closeall
+mkdir -p "$REPO/docs/ops" "$REPO/$VI/ops"; printf -- '---\ntitle: Import\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\nThe nightly import runs at 02:00 and retries five times.\n' > "$REPO/docs/ops/import.md"; syncvi ops/import.md
+n=$(calls); printf '{"summary":"x","pages_reviewed":["docs/ops/import.md"],"findings":[{"page":"docs/ops/import.md","quote":"retries five times","kind":"not-in-code","severity":"blocker","problem":"The worker does not retry.","evidence":"internal/orders/refund.go:49"}]}\n' > "$WORK/codex-out.json.$((n + 1))"
+RV run --pages ops/import.md > "$WORK/review-19.log" 2>&1
+DID=$(node -e 'const fs=require("fs"),d=process.argv[1];const f=fs.readdirSync(d).filter(x=>x.endsWith(".json")).map(x=>JSON.parse(fs.readFileSync(d+"/"+x))).find(s=>!s.closed);console.log(f.findings[0].id)' "$REPO/astra-docs/reviews")
+RV respond "$DID" deferred --reason "the lead fixes it with the worker" > "$WORK/review-19a.log" 2>&1; code=$?
+[ $code -eq 2 ] && has review-19a.log 'needs --ticket <key> and --by' "deferring needs a ticket and the person who decided" || bad "deferring needs a ticket and the person (exit $code)"
+RV respond "$DID" deferred --ticket IN-417 --by "the owner" --reason "the lead fixes it with the worker" > "$WORK/review-19b.log" 2>&1; code=$?
+[ $code -eq 2 ] && has review-19b.log "add a row that contains $DID and IN-417 to the open-points page first" "and the finding on a published page" || bad "deferring needs the id on a page (exit $code)"
+printf '\n## Known problems {#known-problems}\n\n| # | Finding | Ticket |\n|---|---|---|\n| 1 | %s retry count | IN-417 |\n' "$DID" >> "$REPO/docs/index.md"
+RV respond "$DID" deferred --ticket IN-417 --by "the owner" --reason "the lead fixes it with the worker" > "$WORK/review-19c.log" 2>&1 && ok "a blocker can be deferred in round 1" || { bad "a blocker can be deferred in round 1"; cat "$WORK/review-19c.log"; }
+RV gate > "$WORK/review-19d.log" 2>&1 && has review-19d.log 'passed with 1 blocker(s) deferred to tickets (IN-417)' "the review closes and says what was deferred" || { bad "the review closes with the deferral"; cat "$WORK/review-19d.log"; }
+grep -q 'Response: deferred to IN-417, decided by the owner' "$REPO"/astra-docs/reviews/*.md && ok "the report records the ticket and who decided" || bad "the report records the ticket and who decided"
+G checkout -q HEAD -- docs/index.md; rm -rf "$REPO/docs/ops" "$REPO/$VI/ops"; setcfg review '{"codex":"off"}'
+
 echo
 [ $fail -eq 0 ] && echo "ALL PASS (logs in $WORK)" || echo "FAILED (logs in $WORK)"
 exit $fail
