@@ -153,7 +153,7 @@ function stillOnPage(cfg, f) {
   return normalize(fs.readFileSync(path.join(cfg.originalDir, f.page), 'utf8')).includes(f.context);
 }
 
-function callCodex(cfg, state, pages) {
+function callCodex(cfg, state, pages, part = null) {
   const prompt = fs.readFileSync(path.join(HERE, 'review-prompt.md'), 'utf8')
     .replace('{{PAGES}}', pages.map((p) => `- ${cfg.originalRel}/${p}\n  check against: ${reviewSources(cfg, pageProfile(cfg, p))}`).join('\n'))
     .replaceAll('{{SOURCE}}', cfg.originalRel)
@@ -164,14 +164,14 @@ function callCodex(cfg, state, pages) {
     .replace('{{LANGUAGE}}', cfg.originalLocale === 'vi' ? 'Vietnamese' : 'English');
   const raw = path.join(reviewsDir(cfg), '.raw');
   fs.mkdirSync(raw, { recursive: true });
-  const stem = path.join(raw, `${path.basename(state.file, '.json')}-r${state.round}`);
+  const stem = path.join(raw, `${path.basename(state.file, '.json')}-r${state.round}${part ? part.suffix : ''}`);
   const outFile = `${stem}.out.json`;
   fs.rmSync(outFile, { force: true });
   const args = ['exec', '-s', 'read-only', '--ephemeral', '--skip-git-repo-check', '--json', '-C', cfg.repoRoot,
     '--output-schema', path.join(HERE, 'review-schema.json'), '-o', outFile];
   if (cfg.review.model) args.push('-m', cfg.review.model);
   args.push('-');
-  console.error(`Calling Codex on ${pages.length} page(s), round ${state.round}. This uses the ChatGPT quota of the logged-in account.`);
+  console.error(`Calling Codex on ${pages.length} page(s), round ${state.round}${part ? `, ${part.label}` : ''}. This uses the ChatGPT quota of the logged-in account.`);
   const started = Date.now();
   const r = spawnSync(CODEX, args, { input: prompt, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: cfg.review.timeoutMinutes > 0 ? cfg.review.timeoutMinutes * 60000 : undefined });
   const durationMs = Date.now() - started;
@@ -226,8 +226,23 @@ function newState(cfg, pages) {
 
 function runRound(cfg, state, pages) {
   state.round += 1;
-  let found;
-  try { found = callCodex(cfg, state, pages); } catch (e) {
+  // A large set goes in parts of review.pagesPerCall pages: one long Codex call over many pages can end with
+  // an upstream error after most of the work. Each part is tried once more when it fails. Cross-page
+  // contradictions are only seen between pages of the same part.
+  const size = cfg.review.pagesPerCall > 0 ? cfg.review.pagesPerCall : pages.length;
+  const parts = [];
+  for (let i = 0; i < pages.length; i += size) parts.push(pages.slice(i, i + size));
+  let found = [];
+  try {
+    parts.forEach((chunk, k) => {
+      const part = parts.length > 1 ? { label: `part ${k + 1} of ${parts.length}`, suffix: `-p${k + 1}` } : null;
+      try { found.push(...callCodex(cfg, state, chunk, part)); } catch (e) {
+        if (!(e instanceof Stop)) throw e;
+        console.error(`${e.message}\nCodex did not finish ${part ? part.label : 'the call'}; trying once more.`);
+        found.push(...callCodex(cfg, state, chunk, part ? { ...part, suffix: `${part.suffix}-retry` } : { label: 'retry', suffix: '-retry' }));
+      }
+    });
+  } catch (e) {
     // A failed call is not a round: nothing was reviewed, so the next run tries again.
     state.round -= 1;
     if (state.round > 0) saveState(cfg, state);

@@ -85,7 +85,7 @@ One file at the root of the target repo, `astra-docs.config.json`:
 | `profiles` | `["backend"]` | Role profiles the docs are written for, from the plugin's `profiles/` folder. Each names the page set, reading paths, sources of truth and test readers for one kind of reader. doc-init takes `--profiles`; doc-check fails on a name that does not exist |
 | `portlessName` | `<repo>-docs` | Dev URL is `https://<name>.localhost` |
 | `drift` | off | `enabled`, `ignoreFile`, `checks`; see `skills/doc-drift/SKILL.md` |
-| `review` | `codex: optional`, `maxRounds: 3` | Cross-check by Codex, on by default: `codex` is `required`, `optional` or `off`; also `maxRounds`, `base`, `model`, `timeoutMinutes` (`0` or `null`: no limit). See `skills/doc-review/SKILL.md` |
+| `review` | `codex: optional`, `maxRounds: 3` | Cross-check by Codex, on by default: `codex` is `required`, `optional` or `off`; also `maxRounds`, `base`, `model`, `timeoutMinutes` (`0` or `null`: no limit), `pagesPerCall` (default 8: a larger set goes to Codex in parts, each tried once more if it fails). See `skills/doc-review/SKILL.md` |
 | `knowledge` | `null` | Reserved, unused. The company standard is read from the `astraler-knowledge` MCP server directly |
 
 The target repo's `CLAUDE.md` and `AGENTS.md` are read first by every skill, and their rules win.

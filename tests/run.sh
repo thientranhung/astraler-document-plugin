@@ -333,16 +333,16 @@ expect 0 "a major finding can still be answered after the review closed" RV resp
 expect 2 "a blocker in a closed review cannot be re-answered" RV respond "$PUT" rejected --reason "x" --evidence "y"
 
 echo "more" >> "$REPO/docs/explanation/order-lifecycle.md"
-echo "this is not json" > "$WORK/codex-out.json.4"
-expect 2 "unparseable codex output: exit 2" RV auto
-echo '{"summary":"ok","pages_reviewed":[],"findings":[]}' > "$WORK/codex-out.json.5"
+echo "this is not json" > "$WORK/codex-out.json.4"; cp "$WORK/codex-out.json.4" "$WORK/codex-out.json.5"
+expect 2 "unparseable codex output, also when tried once more: exit 2" RV auto
+echo '{"summary":"ok","pages_reviewed":[],"findings":[]}' > "$WORK/codex-out.json.6"
 expect 0 "a failed call is not counted as a review: the next run calls again and passes" RV auto
-[ "$(calls)" = "$((before + 2))" ] && ok "retry made a fresh call" || bad "retry made a fresh call (got $(calls))"
+[ "$(calls)" = "$((before + 3))" ] && ok "retry made a fresh call" || bad "retry made a fresh call (got $(calls))"
 sed -i '' 's/gives every request 30 seconds/gives every request 99 seconds/' "$REPO/docs/explanation/refunds.md"
 setcfg review '{"codex":"optional"}'
 node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-noreview.log" 2>&1
 has check-noreview.log 'review: not run (--no-review)' "--no-review skips the call and says so"
-[ "$(calls)" = "$((before + 2))" ] && ok "--no-review made no call" || bad "--no-review made no call (got $(calls))"
+[ "$(calls)" = "$((before + 3))" ] && ok "--no-review made no call" || bad "--no-review made no call (got $(calls))"
 
 echo "7. review gate: rejection that stands, late blocker, required with --no-review"
 setcfg review '{"codex":"required"}'
@@ -1164,6 +1164,21 @@ printf '{"pid":%s,"command":"auto","started":"2026-11-16T00:00:00.000Z"}\n' "$$"
 RV run --pages index.md > "$WORK/review-23e.log" 2>&1; code=$?
 [ $code -eq 2 ] && has review-23e.log 'another review.mjs is running' "with no limit, an old lock of a live process still holds" || { bad "with no limit, an old lock of a live process still holds (exit $code)"; cat "$WORK/review-23e.log"; }
 rm -f "$REPO/astra-docs/reviews/.lock"
+# A large set is sent in parts (pagesPerCall), and a call that fails is tried once more.
+closeall; setcfg review '{"codex":"optional","pagesPerCall":2}'
+n=$(calls)
+printf '{"summary":"x","pages_reviewed":[],"findings":[{"page":"docs/guides/deploy.md","quote":"roll out a new version of the service","kind":"not-in-code","severity":"minor","problem":"p","evidence":"e"}]}\n' > "$WORK/codex-out.json.$((n + 1))"
+printf '{"summary":"x","pages_reviewed":[],"findings":[]}\n' > "$WORK/codex-out.json.$((n + 2))"; cp "$WORK/codex-out.json.$((n + 2))" "$WORK/codex-out.json.$((n + 3))"
+FAKE_CODEX_FAIL="$((n + 2))" RV run --pages index.md guides/deploy.md reference/config.md > "$WORK/review-23g.log" 2>&1; code=$?
+[ $code -le 1 ] && ok "three pages, two per call, one failed call tried again: the review runs" || { bad "three pages in parts with a retry (exit $code)"; cat "$WORK/review-23g.log"; }
+[ "$(calls)" = "$((n + 3))" ] && ok "that is two parts and one retry: three Codex calls" || bad "two parts and one retry: three Codex calls (got $(( $(calls) - n )))"
+has review-23g.log 'part 2 of 2' "each call says which part it is"
+has review-23g.log 'trying once more' "the retry is announced"
+grep -lq '"page": "guides/deploy.md"' $(ls -t "$REPO"/astra-docs/reviews/*.json | head -1) && ok "a finding from the first part is kept" || bad "a finding from the first part is kept"
+closeall; n=$(calls)
+FAKE_CODEX_FAIL="$((n + 1)) $((n + 2))" RV run --pages index.md > "$WORK/review-23h.log" 2>&1; code=$?
+[ $code -eq 2 ] && has review-23h.log 'Codex did not finish' "a call that fails twice stops the review" || { bad "a call that fails twice stops the review (exit $code)"; cat "$WORK/review-23h.log"; }
+closeall
 setcfg review '{"codex":"optional","timeoutMinutes":"long"}'
 RV gate > "$WORK/review-23f.log" 2>&1; code=$?
 [ $code -eq 2 ] && has review-23f.log 'timeoutMinutes must be' "a timeout that is not a number is refused" || { bad "a timeout that is not a number is refused (exit $code)"; cat "$WORK/review-23f.log"; }

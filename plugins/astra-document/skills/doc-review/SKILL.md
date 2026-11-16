@@ -23,6 +23,7 @@ Each Codex call uses the ChatGPT quota of whoever is logged in to the `codex` CL
 | `base` | `HEAD` | Git ref the changed pages are compared with |
 | `model` | Codex default | Passed to `codex exec -m` |
 | `timeoutMinutes` | `20` | Per call; `0` or `null` for no limit |
+| `pagesPerCall` | `8` | A round over more pages goes to Codex in parts of this size, so one long call does not end in an upstream error after most of the work. A part that fails is tried once more; a part that fails twice stops the round, and the next run sends the whole round again. Contradictions between pages are only seen within one part. `0`: all pages in one call |
 
 ## Steps
 

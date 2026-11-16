@@ -15,6 +15,10 @@
 - Term map: one line per page in doc-check output instead of one per term, when a large set has thousands of `term-unlinked` warnings.
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
 
+## 0.14.3 (2026-11-17)
+
+- A review round over many pages could fail after most of the work, when one long Codex call ended with an upstream error (`upstream_recovery_failed`), and the next run failed the same way. A round now goes to Codex in parts of `review.pagesPerCall` pages (default 8; `0` sends all pages in one call), and a part that fails is tried once more. A part that fails twice still stops the round. Contradictions between pages are only seen within one part.
+
 ## 0.14.2 (2026-11-17)
 
 - `review.timeoutMinutes` set to `0` or `null` means no time limit for a Codex call. Before, `null` crashed review.mjs, and `0` let a second run take over the lock of a review still running after five minutes. With no limit, a lock is held as long as its process is alive. A value that is not a number fails with a clear message.
