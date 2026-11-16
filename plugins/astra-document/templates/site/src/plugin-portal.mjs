@@ -8,7 +8,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { renderPortalHome, requirementRows, requirementRegex, requirementsJson } from './portal.mjs';
+import { renderPortalHome, pageRequirements, requirementsJson } from './portal.mjs';
+import { pagePath } from './site-config.mjs';
 
 // Published pages only (isExcluded), like doc-check, so both read the same pages.
 export function portalRequirements(cfg, locale, isMatch, isExcluded = () => false) {
@@ -20,7 +21,10 @@ export function portalRequirements(cfg, locale, isMatch, isExcluded = () => fals
     for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       const r = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) { if (r !== siteRel && e.name !== 'node_modules') walk(path.join(d, e.name), r); }
-      else if (/\.mdx?$/.test(e.name) && isMatch(r) && !isExcluded(r)) Object.assign(out, requirementRows(fs.readFileSync(path.join(d, e.name), 'utf8'), requirementRegex(cfg)));
+      else if (/\.mdx?$/.test(e.name) && isMatch(r) && !isExcluded(r)) {
+        const file = path.join(d, e.name);
+        Object.assign(out, pageRequirements(cfg, locale, file, r, fs.readFileSync(file, 'utf8'), null, pagePath));
+      }
     }
   })(dir, '');
   return out;

@@ -26,6 +26,7 @@ import { spawnSync } from 'node:child_process';
 import { loadConfig } from '../templates/site/src/site-config.mjs';
 import { excludeMatcher, parseArgs, parsePage, publishedPages } from './lib/util.mjs';
 import { lint, checkHome } from './lint.mjs';
+import { checkFreshness } from './freshness.mjs';
 import { checkLinks, checkLlms } from './check-links.mjs';
 import { drift } from './drift.mjs';
 import { checkI18n } from './i18n.mjs';
@@ -55,7 +56,7 @@ const section = (name, problems, note = '') => {
 
 let translations = '';
 section('lint', [...checkConfigProfiles(cfg), ...lint(cfg, isExcluded)]);
-for (const w of checkHome(cfg, isExcluded)) log(`  warning: [${w.rule}] ${w.file}  ${w.message}`);
+for (const w of [...checkHome(cfg, isExcluded), ...checkFreshness(cfg, isExcluded)]) log(`  warning: [${w.rule}] ${w.file}${w.line ? `:${w.line}` : ''}  ${w.message}`);
 // Each role profile that has rules gets its own section, so a clean run still shows that its rules ran.
 for (const [name, run] of [['design', checkDesign], ['mobile-dev', checkMobile], ['product', checkProduct]]) {
   const r = run(cfg, isExcluded);

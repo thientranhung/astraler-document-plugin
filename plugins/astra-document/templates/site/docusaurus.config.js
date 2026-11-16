@@ -10,7 +10,7 @@ import { loadConfig } from './src/site-config.mjs';
 import remarkRepoLinks from './src/remark-repo-links.mjs';
 import rehypeRowIds from './src/rehype-row-ids.mjs';
 import exportMarkdown from './src/plugin-export-md.mjs';
-import { portalNavItems } from './src/portal.mjs';
+import { portalNavItems, portalHomes } from './src/portal.mjs';
 import portalPlugin from './src/plugin-portal.mjs';
 
 const SITE = path.dirname(fileURLToPath(import.meta.url));
@@ -50,7 +50,8 @@ const config = {
     localeConfigs: { en: { label: 'English', htmlLang: 'en' }, vi: { label: 'Tiếng Việt', htmlLang: 'vi' } },
   },
   staticDirectories: ['static', '.md-export'],
-  customFields: { copyPage: true },
+  // portalHome is read by src/theme/Logo: the navbar's site name leads to Portal Home when the portal has one.
+  customFields: { copyPage: true, portalHome: portalHomes(cfg) },
   presets: [
     [
       'classic',

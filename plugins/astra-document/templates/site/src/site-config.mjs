@@ -27,6 +27,8 @@ export const DEFAULTS = {
   docsVersion: '',
   docsStatus: '',
   docsChangelog: '',
+  // Warn when a page links to a decision record (ADR) dated after the page was last reviewed. See scripts/freshness.mjs.
+  freshness: { enabled: true, decisions: ['**/adr/**', '**/decisions/**', 'adr/**', 'decisions/**'], dateKeys: ['last-reviewed', 'updated'] },
   // Astra Project Portal: Portal Home and the project's parts (wireframe, catalog...). See src/portal.mjs.
   portal: null,
   url: 'http://localhost',
@@ -84,6 +86,7 @@ export function loadConfig(startDir = process.cwd(), explicitFile) {
     drift: { ...DEFAULTS.drift, ...(raw.drift || {}) },
     review: { ...DEFAULTS.review, ...(raw.review || {}) },
     i18n: { ...DEFAULTS.i18n, ...(raw.i18n || {}) },
+    freshness: { ...DEFAULTS.freshness, ...(raw.freshness || {}) },
   };
   if (!cfg.baseUrl.startsWith('/')) cfg.baseUrl = `/${cfg.baseUrl}`;
   // "docsVersion": 4 is read as "4".

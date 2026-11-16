@@ -169,15 +169,15 @@ The variable name is in a code span in the first cell; the drift check reads it 
 ## Jobs (reference)
 
 ```markdown
-| Job | Trigger | What it does | Retries | On failure |
-|---|---|---|---|---|
+| Job | Trigger | What it does | Retries | On failure | How to tell it ran |
+|---|---|---|---|---|---|
 ```
 
-Trigger is the schedule or the queue, as written in the code. Retry counts and backoff come from the worker configuration.
+Trigger is the schedule or the queue, as written in the code. Retry counts and backoff come from the worker configuration. "How to tell it ran" is what an operator can look at: a log line, a row with a timestamp, a metric, a status endpoint. Write *(to confirm)* when the code leaves no trace.
 
 ## Runbook (how-to)
 
-One page per incident type. The reader is on call and has not read the rest of the docs.
+One page per incident type. The reader is on call and has not read the rest of the docs. Frontmatter has `type: runbook`; doc-check then requires the four sections below (`runbook-sections`). For a job, Check starts with how to tell whether it ran (see the Jobs page).
 
 ```markdown
 ## Symptom {#symptom}
@@ -192,3 +192,26 @@ One page per incident type. The reader is on call and has not read the rest of t
 ## When to call someone {#escalate}
 <The condition, and who.>
 ```
+
+## Dashboard screen (reference)
+
+For a service with an admin or dashboard UI. One page per screen, so a developer who changes a field finds the screen, the route, the endpoint, the DTO and the column in one place. Frontmatter has `screen: <ui route>`.
+
+```markdown
+## Where {#where}
+<The UI route (`/admin/featured`), the menu path, and who can open it (role or permission).>
+
+## Data shown {#fields}
+| On screen | API field | Endpoint | DTO | Table.column | Notes |
+|---|---|---|---|---|---|
+| Rank | `rank` | `GET /v1/featured-apps/now` | `FeaturedAppDTO` | `featured_apps.rank` | null before the first import |
+
+## Actions {#actions}
+| Action | Endpoint | Effect | Permission |
+|---|---|---|---|
+
+## States {#states}
+<Loading, empty, error and stale data: what the screen shows, and when.>
+```
+
+Read the fields from the UI code (the API client call and the component that renders it), the handler and its DTO, and the query. A field computed on the way (a sum, a format) says where it is computed. To add a field, the reader walks the row from right to left: column, DTO, endpoint, screen.

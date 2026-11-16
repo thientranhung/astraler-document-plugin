@@ -11,6 +11,8 @@
 //   home-roles         (warning, checkHome) the home page (slug: /) has no "Read by role" section ({#read-by-role}), so a human reader
 //                      has no way in (checked in the source language; i18n.mjs keeps the ids of the
 //                      translation the same)
+//   runbook-sections   a page with "type: runbook" lacks one of the sections {#symptom} {#check} {#fix}
+//                      {#escalate}: an operator on call needs all four
 //   translation-link   a Vietnamese page links to the site by full URL without /vi/, so the reader
 //                      lands on the English page
 // Both language folders are linted; a problem is reported on the file it is in.
@@ -25,6 +27,8 @@ h2 h3 h4 h5 h6 head header hgroup hr html i iframe img input ins kbd label legen
 noscript object ol optgroup option output p picture pre progress q rp rt ruby s samp script search section select slot small
 source span strong style sub summary sup table tbody td template textarea tfoot th thead time title tr track u ul var video
 wbr svg path g circle rect line polyline polygon text defs use center font`.split(/\s+/));
+
+const RUNBOOK_SECTIONS = ['symptom', 'check', 'fix', 'escalate'];
 
 const slugText = (t) => t.replace(/[`*_]/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').trim().toLowerCase();
 
@@ -45,6 +49,11 @@ export function lint(cfg, isExcluded) {
 
     const headings = new Map();
     const ids = new Map();
+    const pinned = new Set(body.filter((l) => !l.code).map((l) => /^#{2,6}\s.*\{#([\w-]+)\}\s*$/.exec(l.raw)?.[1]).filter(Boolean));
+    if (locale === cfg.i18n.source && frontmatter.type === 'runbook') {
+      const missing = RUNBOOK_SECTIONS.filter((id) => !pinned.has(id));
+      if (missing.length) add('runbook-sections', 1, `a runbook needs the sections ${missing.map((id) => `{#${id}}`).join(' ')} (symptom, check, fix, when to call someone; see the backend profile's page templates)`);
+    }
     for (const l of body) {
       if (l.code) continue;
 

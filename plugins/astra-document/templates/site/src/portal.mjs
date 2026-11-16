@@ -13,12 +13,14 @@
 //   }
 // A text value is a string (both languages) or { "en": ..., "vi": ... }.
 
+import path from 'node:path';
+
 export const PART_STATUS = ['ready', 'draft', 'not-yet'];
 export const LOCALES = ['en', 'vi'];
 
 const T = {
-  en: { menu: 'Project', home: 'Project home', draft: 'draft', ready: 'Ready', 'not-yet': 'Not yet', phase: 'Phase', docsVersion: 'Docs version' },
-  vi: { menu: 'Dự án', home: 'Trang dự án', draft: 'nháp', ready: 'Sẵn sàng', 'not-yet': 'Chưa có', phase: 'Giai đoạn', docsVersion: 'Phiên bản tài liệu' },
+  en: { menu: 'Project', home: 'Project home', docs: 'Docs', draft: 'draft', ready: 'Ready', 'not-yet': 'Not yet', phase: 'Phase', docsVersion: 'Docs version' },
+  vi: { menu: 'Dự án', home: 'Trang dự án', docs: 'Tài liệu', draft: 'nháp', ready: 'Sẵn sàng', 'not-yet': 'Chưa có', phase: 'Giai đoạn', docsVersion: 'Phiên bản tài liệu' },
 };
 export const portalText = (locale) => T[locale] || T.en;
 T.en.draftStatus = 'Draft';
@@ -48,6 +50,13 @@ const escHtml = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCod
 // outside the docs site (above its baseUrl).
 const linkItem = (label, href) => ({ type: 'html', value: `<a class="dropdown__link" href="${escHtml(href)}">${escHtml(label)}</a>` });
 
+// Portal Home per language, for the navbar brand (src/theme/Logo): null without a portal home.
+export function portalHomes(cfg) {
+  const p = cfg.portal;
+  if (!p || !p.home) return null;
+  return Object.fromEntries(LOCALES.map((l) => [l, pick(p.home, l)]).filter(([, h]) => h));
+}
+
 // Navbar items for one language: a "Project" menu with Portal Home and every part that has a page.
 // Parts that are "not-yet" stay off the menu (Portal Home shows them). Empty when there is no portal.
 export function portalNavItems(cfg, locale) {
@@ -62,7 +71,9 @@ export function portalNavItems(cfg, locale) {
     if (!href || part.status === 'not-yet' || ownPaths(cfg).includes(href)) continue;
     items.push(linkItem(`${pick(part.title, locale)}${part.status === 'draft' ? ` (${t.draft})` : ''}`, href));
   }
-  return items.length ? [{ type: 'dropdown', label: pick(p.menuLabel, locale) || t.menu, position: 'left', items }] : [];
+  // With a Portal Home the site name leads there, so the docs home gets its own item.
+  const docs = home ? [{ to: '/', label: t.docs, position: 'left', activeBaseRegex: '^$' }] : [];
+  return items.length ? [...docs, { type: 'dropdown', label: pick(p.menuLabel, locale) || t.menu, position: 'left', items }] : docs;
 }
 
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -87,6 +98,17 @@ export function requirementRows(text, idRegex, onDup) {
     }
   }
   return out;
+}
+
+// Requirements of one page, each with where it is defined: `page` (the file, from the repo root) and `url`
+// (the page on the docs site in that language, with the row's anchor, which the site gives every row
+// whose first cell is an id). pagePath comes from site-config.mjs; it reads the page's slug.
+export function pageRequirements(cfg, locale, file, docPath, text, onDup, pagePath) {
+  const rows = requirementRows(text, requirementRegex(cfg), onDup);
+  const page = path.relative(cfg.repoRoot, file).split(path.sep).join('/');
+  const url = `${cfg.baseUrl}${locale === 'vi' ? 'vi/' : ''}${pagePath(file, docPath).replace(/^\//, '')}`;
+  for (const [id, r] of Object.entries(rows)) rows[id] = { ...r, page, url: `${url}#${id}` };
+  return rows;
 }
 
 // requirements.json text: ids in natural order (REQ-2 before REQ-10), so the build and the check agree.

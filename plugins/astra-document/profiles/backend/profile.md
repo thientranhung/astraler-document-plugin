@@ -22,10 +22,11 @@ When the `astraler-knowledge` MCP server answers, ask it for the documentation s
 | Reference | API | reference | routes, request validation |
 | Reference | Data | reference | migrations, models |
 | Reference | Error codes, configuration, jobs | reference | error definitions, config loading, workers |
+| Reference | Dashboard screens, one page per screen (when the service has an admin or dashboard UI) | reference | UI routes, API client calls, handlers, DTOs, queries |
 | Operations | Deploy, runbooks | how-to | CI files, alerts, past incidents |
 | Project | Open points, changelog | reference | gathered from all pages |
 
-Before planning, take stock of the code: services and entry points, routes, tables and migrations, jobs and queues, environment variables, third-party services, state enums, error codes, each with the file it was found in.
+Before planning, take stock of the code: services and entry points, routes, UI routes of a dashboard, tables and migrations, jobs and queues, environment variables, third-party services, state enums, error codes, each with the file it was found in.
 
 ## Writing order {#order}
 
@@ -35,7 +36,7 @@ The frame first and short: home page, glossary, open points. Then run locally, r
 
 | Role | Read in this order |
 |---|---|
-| New backend developer | Run locally → One request, end to end → API → Data |
+| New backend developer | Run locally → One request, end to end → API → Data (→ Dashboard screens, when there is a dashboard) |
 | Integrator calling the API | API → Error codes |
 | Operator on call | Deploy → Runbooks → Configuration |
 
@@ -50,6 +51,7 @@ Readers for doc-reader-test, each with a task that has an end. Take the names fr
 - new backend developer: add a field to the response of one named endpoint
 - integrator: call the API to create one named resource and handle its errors
 - on-call operator: a named alert fired; find the cause and the fix
+- on-call operator, for a service with jobs: tell whether a named job ran last night, and rerun it if it did not
 
 ## Review against {#review}
 

@@ -26,7 +26,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../templates/site/src/site-config.mjs';
-import { PART_STATUS, pick, renderPortalHome, requirementRegex, requirementRows, requirementsJson } from '../templates/site/src/portal.mjs';
+import { PART_STATUS, pageRequirements, pick, renderPortalHome, requirementRegex, requirementsJson } from '../templates/site/src/portal.mjs';
+import { pagePath } from '../templates/site/src/site-config.mjs';
 import { excludeMatcher, makeMatcher, parseArgs, parsePage, publishedPages, toPosix } from './lib/util.mjs';
 
 const MARKER = /\((?:to confirm|cần chốt)/i;
@@ -38,7 +39,7 @@ function requirementsIn(cfg, isExcluded, locale, isMatch, dups) {
   for (const rel of publishedPages(cfg, isExcluded, dir)) {
     if (!isMatch(rel)) continue;
     const shown = toPosix(path.relative(cfg.repoRoot, path.join(dir, rel)));
-    const rows = requirementRows(fs.readFileSync(path.join(dir, rel), 'utf8'), requirementRegex(cfg), (id) => dups.push(`${id} twice in ${shown}`));
+    const rows = pageRequirements(cfg, locale, path.join(dir, rel), rel, fs.readFileSync(path.join(dir, rel), 'utf8'), (id) => dups.push(`${id} twice in ${shown}`), pagePath);
     for (const id of Object.keys(rows)) if (id in out) dups.push(`${id} again in ${shown}`);
     Object.assign(out, rows);
   }

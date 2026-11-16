@@ -28,6 +28,8 @@ mkdir -p "$WORK"
 # Every codex call in this script goes to a stand-in, so the suite never spends model quota.
 export ASTRALER_DOC_CODEX="$ROOT/tests/fake-codex.sh"
 export FAKE_CODEX_CALLS="$WORK/codex-calls"; rm -f "$FAKE_CODEX_CALLS"
+# Answers of an earlier, interrupted run would be read first (codex-out.json.<call number>).
+rm -f "$WORK"/codex-out.json*
 calls() { cat "$FAKE_CODEX_CALLS" 2>/dev/null || echo 0; }
 VI="astra-docs/i18n/vi/docusaurus-plugin-content-docs/current"
 # Stand-in for translating: copy the English page over the Vietnamese one and stamp it.
@@ -759,6 +761,7 @@ setcfg docsVersion '""'; setcfg docsStatus '""'; setcfg docsChangelog '""'; rm -
 
 echo "15. Astra Project Portal"
 hasnt repo/astra-docs/build/index.html 'Project home' "without portal the navbar has no Project menu"
+hasnt repo/astra-docs/build/index.html 'data-portal-home' "without portal the site name keeps its own link"
 # The default base URL: the part links share the site's URL space and must not count as broken links.
 setcfg baseUrl '"/"'
 FP="$ROOT/tests/fixture-portal"
@@ -821,7 +824,15 @@ has repo/astra-docs/portal/index.html 'Docs version 3.0.0' "Portal Home shows th
 has repo/astra-docs/portal/index.html 'href="/" hreflang="vi"' "Portal Home links to the other language's home"
 has repo/astra-docs/portal/requirements.json '"REQ-2": {' "requirements.json holds the requirements of the pages"
 has repo/astra-docs/portal/vi/requirements.json '"acceptance": "Cancel is hidden once the order ships."' "each requirement carries its acceptance criteria"
+has repo/astra-docs/portal/requirements.json '"url": "/product/requirements/#REQ-2"' "each requirement links to its row on the docs site"
+has repo/astra-docs/portal/vi/requirements.json '"url": "/vi/product/requirements/#REQ-2"' "in the reader's language"
+has repo/astra-docs/portal/requirements.json '"page": "docs/product/requirements.md"' "and names the page that defines it"
+grep -qE 'id="?REQ-2"?[ >]' "$REPO/astra-docs/build/product/requirements/index.html" && ok "the row the link points at has that id in the build" || bad "the row the link points at has that id in the build"
 has repo/astra-docs/build/index.html 'Project home' "the docs navbar has the Project menu"
+grep -qE '<a href="?/en/"?[^>]*navbar__brand[^>]*data-portal-home' "$REPO/astra-docs/build/index.html" && ok "the site name leads back to Portal Home" || bad "the site name leads back to Portal Home"
+grep -qE '<a href="?/"?[^>]*navbar__brand[^>]*data-portal-home' "$REPO/astra-docs/build/vi/index.html" && ok "in the reader's language" || bad "the Vietnamese site name leads to the Vietnamese Portal Home"
+grep -qE 'navbar__link[^>]*>Docs</a>' "$REPO/astra-docs/build/index.html" && ok "a Docs item keeps the docs home one click away" || bad "a Docs item keeps the docs home one click away"
+grep -qE 'navbar__link[^>]*>Tài liệu</a>' "$REPO/astra-docs/build/vi/index.html" && ok "labelled in Vietnamese on the Vietnamese site" || bad "Docs item labelled in Vietnamese"
 has repo/astra-docs/build/index.html 'href=/en/catalog.html>Screen catalog</a>' "the menu links to a part outside the docs site"
 hasnt repo/astra-docs/build/index.html 'Design tokens' "a part not reached yet stays off the menu"
 has repo/astra-docs/build/vi/index.html 'Wireframe bấm thử (nháp)' "the Vietnamese menu uses Vietnamese labels and marks drafts"
@@ -840,6 +851,30 @@ node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/
 has check-15d.log '[portal-home-stale] astra-docs/portal/index.html  Portal Home is older than the config' "a Portal Home older than the config is reported without a build"
 setcfg portal 'null'; setcfg docsVersion '""'; setcfg baseUrl '"/docs/"'
 rm -rf "$REPO/docs/product" "$REPO/docs/design" "$REPO/$VI/product" "$REPO/$VI/design" "$REPO/portal-src" "$REPO/prototype" "$REPO/astra-docs/portal"
+
+echo "16. pages older than a decision, runbook sections"
+mkdir -p "$REPO/docs/adr" "$REPO/docs/ops" "$REPO/$VI/adr" "$REPO/$VI/ops"
+printf -- '---\ntitle: ADR 7, one import a day\ndate: 2026-11-10\nstatus: accepted\nupdated: 2026-11-10\nowner: team\n---\n\nWe import once a day.\n' > "$REPO/docs/adr/0007-one-import.md"
+printf -- '---\ntitle: ADR 8, keep raw rows\nstatus: accepted\nupdated: 2026-11-01\nowner: team\n---\n\n- **Date:** 2026-11-12\n\nWe keep raw rows.\n' > "$REPO/docs/adr/0008-raw-rows.md"
+printf -- '---\ntitle: Import\nstatus: current\nupdated: 2026-11-01\nowner: team\n---\n\nImports run hourly, see [ADR 7](../adr/0007-one-import.md) and [ADR 8](../adr/0008-raw-rows.md).\n' > "$REPO/docs/ops/import.md"
+printf -- '---\ntitle: Old import\nstatus: superseded\nupdated: 2026-10-01\nowner: team\n---\n\nSee [ADR 7](../adr/0007-one-import.md).\n' > "$REPO/docs/ops/old-import.md"
+printf -- '---\ntitle: Fresh\nstatus: current\nlast-reviewed: 2026-11-15\nupdated: 2026-01-01\nowner: team\n---\n\nSee [ADR 7](../adr/0007-one-import.md).\n' > "$REPO/docs/ops/fresh.md"
+printf -- '---\ntitle: Import failed\ntype: runbook\nstatus: current\nupdated: 2026-11-15\nowner: team\n---\n\n## Symptom {#symptom}\n\nAlert.\n\n## Check {#check}\n\n1. Look at the last run.\n\n## Fix {#fix}\n\n1. Rerun.\n' > "$REPO/docs/ops/runbook-import.md"
+syncvi adr/0007-one-import.md adr/0008-raw-rows.md ops/import.md ops/old-import.md ops/fresh.md ops/runbook-import.md
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-16.log" 2>&1
+has check-16.log 'warning: [stale-vs-decision] docs/ops/import.md:8  updated is 2026-11-01, older than adr/0007-one-import.md (2026-11-10)' "a page reviewed before a decision it links to is warned about"
+has check-16.log 'older than adr/0008-raw-rows.md (2026-11-12)' "a decision dated by a Date: line in its body counts"
+hasnt check-16.log 'docs/ops/old-import.md' "a superseded page is not warned about"
+hasnt check-16.log 'docs/ops/fresh.md' "last-reviewed wins over updated, and a page reviewed after the decision passes"
+has check-16.log '[runbook-sections] docs/ops/runbook-import.md:1  a runbook needs the sections {#escalate}' "a runbook without the escalate section fails"
+hasnt check-16.log '[runbook-sections] astra-docs/i18n' "the runbook rule reads the original only"
+printf '\n## When to call someone {#escalate}\n\nThe data team.\n' >> "$REPO/docs/ops/runbook-import.md"; syncvi ops/runbook-import.md
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-16b.log" 2>&1
+hasnt check-16b.log 'runbook-sections' "a runbook with the four sections passes"
+setcfg freshness '{"enabled":false}'
+node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build --no-review > "$WORK/check-16c.log" 2>&1
+hasnt check-16c.log 'stale-vs-decision' "freshness can be turned off"
+rm -rf "$REPO/docs/adr" "$REPO/docs/ops" "$REPO/$VI/adr" "$REPO/$VI/ops"
 
 echo
 [ $fail -eq 0 ] && echo "ALL PASS (logs in $WORK)" || echo "FAILED (logs in $WORK)"

@@ -12,6 +12,16 @@
 - Portal: a check that the design system uses only declared design tokens, once a project has tokens (no format chosen yet).
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
 
+## 0.10.0 (2026-11-16)
+
+For backend and dashboard projects, from reader tests on a real one.
+
+- New warning `stale-vs-decision`: a page links to a decision record (an ADR) dated after the page was last reviewed, so the decision may have changed what the page says. Config `freshness` (on by default): the globs of decision pages, the review-date keys (`last-reviewed`, then `updated`), or `enabled: false`. Pages whose status is superseded, deprecated or archived are skipped.
+- New rule `runbook-sections`: a page with `type: runbook` must have the symptom, check, fix and escalate sections.
+- Portal: when `portal.home` is set, the site name in the docs navbar leads back to Portal Home in the reader's language (a PM could not find the way back through the Project menu), and a "Docs" item ("Tài liệu") keeps the docs home one click away. This comes from a small override, `src/theme/Logo`, in the site template; run `doc-init --update` to get it.
+- Portal: each entry of `requirements.json` now has `url`, the docs page and row that define it in that language (`/docs/vi/mobile-app/feed/#REQ-1`), and `page`, the source file. An explainer can link a requirement to its definition.
+- Backend profile: a "Dashboard screen" page shape for services with an admin or dashboard UI. One page per screen holds the UI route, who can open it, a table from each field on screen to its API field, endpoint, DTO and column, the actions and the states. The Jobs table gains "How to tell it ran", and the readers include an operator who checks that a job ran.
+
 ## 0.9.1 (2026-11-16)
 
 Fixes from the first portal trial on a real project.
