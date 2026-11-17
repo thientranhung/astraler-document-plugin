@@ -52,8 +52,9 @@ export const DEFAULTS = {
   drift: { enabled: false, ignoreFile: 'docs-drift.ignore', checks: [] },
   // Cross-check by a second model (Codex CLI), on by default: 'optional' runs it when the codex CLI is
   // installed and logged in and skips with a warning otherwise; 'required' fails without it; 'off' never calls it.
+  // effort: Codex reasoning effort for the review (minimal|low|medium|high|xhigh); empty: ~/.codex/config.toml decides.
   // pagesPerCall: pages per Codex call; a larger set goes in parts (0: all in one call).
-  review: { codex: 'optional', maxRounds: 3, base: 'HEAD', model: '', timeoutMinutes: 20, pagesPerCall: 8 },
+  review: { codex: 'optional', maxRounds: 3, base: 'HEAD', model: '', timeoutMinutes: 20, pagesPerCall: 8, effort: '' },
 };
 
 // Docusaurus drops its own default excludes when `exclude` is set, so they are re-added here.
@@ -102,6 +103,8 @@ export function loadConfig(startDir = process.cwd(), explicitFile) {
   if (!['error', 'warn'].includes(cfg.i18n.missing)) throw new Error(`i18n.missing must be "error" or "warn" in ${path.basename(file)}`);
   // review.timeoutMinutes: minutes per Codex call; null, false or 0 means no limit (stored as 0).
   { const t = cfg.review.timeoutMinutes; if (t == null || t === false) cfg.review.timeoutMinutes = 0; else if (typeof t !== 'number' || !(t >= 0)) throw new Error(`review.timeoutMinutes must be a number of minutes, or 0 or null for no limit, in ${path.basename(file)}`); }
+  cfg.review.effort = cfg.review.effort == null ? '' : String(cfg.review.effort).trim();
+  if (cfg.review.effort && !['minimal', 'low', 'medium', 'high', 'xhigh'].includes(cfg.review.effort)) throw new Error(`review.effort must be one of minimal, low, medium, high, xhigh (or empty) in ${path.basename(file)}`);
   if (!Number.isInteger(cfg.review.pagesPerCall) || cfg.review.pagesPerCall < 0) throw new Error(`review.pagesPerCall must be a whole number of pages (0: all in one call) in ${path.basename(file)}`);
   if (!['en', 'vi'].includes(cfg.i18n.source)) throw new Error(`i18n.source must be "en" or "vi" in ${path.basename(file)}`);
   const repoRoot = path.dirname(file);

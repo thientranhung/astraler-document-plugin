@@ -15,6 +15,10 @@
 - Term map: one line per page in doc-check output instead of one per term, when a large set has thousands of `term-unlinked` warnings.
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
 
+## 0.15.0 (2026-11-17)
+
+- `review.effort`: the Codex reasoning effort for the review (`minimal`, `low`, `medium`, `high`, `xhigh`), passed to `codex exec` as `-c model_reasoning_effort=...`. Before, only `~/.codex/config.toml` decided it, a file every project on the machine shares, so changing it changed every project's reviews. Empty keeps that behaviour. An unknown value fails with a clear message. The run log ("Calling Codex ... (model ..., effort ...)") and the Codex calls table of each review record name the model and effort.
+
 ## 0.14.4 (2026-11-17)
 
 - Fixed: a pinned heading id with letters outside ASCII (`{#worker-lớp-b}`) was not read as a pin, so the translation check made an id from the pin's text and reported `translation-anchor` on a correct Vietnamese heading. A pin now takes any characters up to the closing brace, as Docusaurus does, in the translation check, lint, the design and profile checks, and the Markdown export.

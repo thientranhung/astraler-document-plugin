@@ -1185,6 +1185,19 @@ closeall; n=$(calls)
 FAKE_CODEX_FAIL="$((n + 1)) $((n + 2))" RV run --pages index.md > "$WORK/review-23h.log" 2>&1; code=$?
 [ $code -eq 2 ] && has review-23h.log 'Codex did not finish' "a call that fails twice stops the review" || { bad "a call that fails twice stops the review (exit $code)"; cat "$WORK/review-23h.log"; }
 closeall
+# The reasoning effort can be set per repo, so the shared ~/.codex/config.toml does not decide it.
+closeall; setcfg review '{"codex":"optional","model":"m1","effort":"medium"}'
+RV run --pages index.md > "$WORK/review-23i.log" 2>&1
+grep -qF -- '-m m1 -c model_reasoning_effort="medium"' "$FAKE_CODEX_CALLS.args" && ok "review.effort is passed to codex exec" || { bad "review.effort is passed to codex exec"; cat "$FAKE_CODEX_CALLS.args"; }
+has review-23i.log 'model m1, effort medium' "and named in the run log"
+grep -qF '| m1, medium |' "$(ls -t "$REPO"/astra-docs/reviews/*.md | head -1)" && ok "and in the review record" || bad "and in the review record"
+closeall; setcfg review '{"codex":"optional"}'
+RV run --pages index.md > "$WORK/review-23j.log" 2>&1
+grep -q 'model_reasoning_effort' "$FAKE_CODEX_CALLS.args" && bad "without review.effort no effort is passed" || ok "without review.effort no effort is passed"
+closeall; setcfg review '{"codex":"optional","effort":"max"}'
+RV gate > "$WORK/review-23k.log" 2>&1; code=$?
+[ $code -eq 2 ] && has review-23k.log 'review.effort must be one of' "an unknown effort is refused" || { bad "an unknown effort is refused (exit $code)"; cat "$WORK/review-23k.log"; }
+closeall
 setcfg review '{"codex":"optional","timeoutMinutes":"long"}'
 RV gate > "$WORK/review-23f.log" 2>&1; code=$?
 [ $code -eq 2 ] && has review-23f.log 'timeoutMinutes must be' "a timeout that is not a number is refused" || { bad "a timeout that is not a number is refused (exit $code)"; cat "$WORK/review-23f.log"; }

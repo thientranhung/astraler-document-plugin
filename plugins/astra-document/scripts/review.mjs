@@ -86,8 +86,8 @@ function renderReport(cfg, s) {
     for (const d of s.dropped) lines.push(`| ${d.round} | ${cell(d.page)} | ${cell(d.quote)} | ${cell(d.why)} |`);
     lines.push('');
   }
-  lines.push('## Codex calls', '', '| Round | Pages | Seconds | Tokens (in / out) |', '|---|---|---|---|');
-  for (const c of s.calls) lines.push(`| ${c.round} | ${c.pages.length} | ${Math.round(c.durationMs / 1000)} | ${c.usage ? `${c.usage.input} / ${c.usage.output}` : 'not reported'} |`);
+  lines.push('## Codex calls', '', '| Round | Pages | Model, effort | Seconds | Tokens (in / out) |', '|---|---|---|---|---|');
+  for (const c of s.calls) lines.push(`| ${c.round} | ${c.pages.length} | ${c.model || 'default'}, ${c.effort || 'default'} | ${Math.round(c.durationMs / 1000)} | ${c.usage ? `${c.usage.input} / ${c.usage.output}` : 'not reported'} |`);
   return `${lines.join('\n')}\n`;
 }
 
@@ -170,8 +170,9 @@ function callCodex(cfg, state, pages, part = null) {
   const args = ['exec', '-s', 'read-only', '--ephemeral', '--skip-git-repo-check', '--json', '-C', cfg.repoRoot,
     '--output-schema', path.join(HERE, 'review-schema.json'), '-o', outFile];
   if (cfg.review.model) args.push('-m', cfg.review.model);
+  if (cfg.review.effort) args.push('-c', `model_reasoning_effort="${cfg.review.effort}"`);
   args.push('-');
-  console.error(`Calling Codex on ${pages.length} page(s), round ${state.round}${part ? `, ${part.label}` : ''}. This uses the ChatGPT quota of the logged-in account.`);
+  console.error(`Calling Codex on ${pages.length} page(s), round ${state.round}${part ? `, ${part.label}` : ''} (model ${cfg.review.model || 'default'}, effort ${cfg.review.effort || 'default'}). This uses the ChatGPT quota of the logged-in account.`);
   const started = Date.now();
   const r = spawnSync(CODEX, args, { input: prompt, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: cfg.review.timeoutMinutes > 0 ? cfg.review.timeoutMinutes * 60000 : undefined });
   const durationMs = Date.now() - started;
@@ -184,7 +185,7 @@ function callCodex(cfg, state, pages, part = null) {
       if (u && typeof u.input_tokens === 'number') usage = { input: u.input_tokens, output: u.output_tokens ?? 0 };
     } catch { /* not a JSON event */ }
   }
-  state.calls.push({ round: state.round, pages, at: new Date().toISOString(), durationMs, usage, model: cfg.review.model || 'default' });
+  state.calls.push({ round: state.round, pages, at: new Date().toISOString(), durationMs, usage, model: cfg.review.model || 'default', effort: cfg.review.effort || 'default' });
   if (r.error || r.status !== 0 || !fs.existsSync(outFile)) {
     throw new Stop(2, `Codex did not finish (${r.error ? r.error.message : `exit ${r.status}`}). Raw output: ${toPosix(path.relative(cfg.repoRoot, stem))}.*`);
   }

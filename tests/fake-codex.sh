@@ -13,6 +13,7 @@ case "$1" in
     out=""; prev=""
     for a in "$@"; do [ "$prev" = "-o" ] && out="$a"; prev="$a"; done
     cat > "${FAKE_CODEX_CALLS}.prompt"
+    printf '%s\n' "$*" > "${FAKE_CODEX_CALLS}.args"
     sleep "${FAKE_CODEX_SLEEP:-0}"
     case " ${FAKE_CODEX_FAIL:-} " in *" $n "*) echo '{"type":"error","message":"Incomplete response returned, reason: upstream_recovery_failed"}'; exit 1 ;; esac
     src="$FAKE_CODEX_OUT"; [ -f "$FAKE_CODEX_OUT.$n" ] && src="$FAKE_CODEX_OUT.$n"
