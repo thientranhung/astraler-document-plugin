@@ -51,7 +51,7 @@ export function lint(cfg, isExcluded) {
 
     const headings = new Map();
     const ids = new Map();
-    const pinned = new Set(body.filter((l) => !l.code).map((l) => /^#{2,6}\s.*\{#([\w-]+)\}\s*$/.exec(l.raw)?.[1]).filter(Boolean));
+    const pinned = new Set(body.filter((l) => !l.code).map((l) => /^#{2,6}\s.*\{#([^{}]+)\}\s*$/.exec(l.raw)?.[1]).filter(Boolean));
     if (locale === cfg.i18n.source && frontmatter.type === 'runbook') {
       const missing = RUNBOOK_SECTIONS.filter((id) => !pinned.has(id));
       if (missing.length) add('runbook-sections', 1, `a runbook needs the sections ${missing.map((id) => `{#${id}}`).join(' ')} (symptom, check, fix, when to call someone; see the backend profile's page templates)`);
@@ -61,7 +61,7 @@ export function lint(cfg, isExcluded) {
 
       const h = /^(#{1,6})\s+(.*?)\s*$/.exec(l.raw);
       if (h) {
-        const pin = /\s*\{#([\w-]+)\}$/.exec(h[2]);
+        const pin = /\s*\{#([^{}]+)\}$/.exec(h[2]);
         if (pin) {
           if (ids.has(pin[1])) add('duplicate-id', l.n, `heading id "${pin[1]}" is already used on line ${ids.get(pin[1])}`);
           else ids.set(pin[1], l.n);

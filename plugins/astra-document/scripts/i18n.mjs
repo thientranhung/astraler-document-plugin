@@ -88,9 +88,9 @@ export function headingsOf(cfg, file) {
     if (l.code) continue;
     const h = /^(#{1,6})\s+(.*?)\s*$/.exec(l.raw);
     if (!h) continue;
-    const pin = /\s*\{#([\w-]+)\}$/.exec(h[2]);
+    const pin = /\s*\{#([^{}]+)\}$/.exec(h[2]);
     const text = headingText(pin ? h[2].slice(0, pin.index) : h[2]);
-    out.push({ level: h[1].length, text, pinned: Boolean(pin), id: pin ? pin[1] : slugger.slug(text), line: l.n });
+    out.push({ level: h[1].length, text, pinned: Boolean(pin), id: pin ? pin[1].trim() : slugger.slug(text), line: l.n });
   }
   return out;
 }

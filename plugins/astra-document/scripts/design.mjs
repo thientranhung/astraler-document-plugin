@@ -40,7 +40,7 @@ export function checkDesign(cfg, isExcluded) {
     const { frontmatter, body } = parsePage(fs.readFileSync(file, 'utf8'));
     const cited = new Set();
     for (const l of body) {
-      const h = /^#{2,6}\s.*\{#([\w-]+)\}\s*$/.exec(l.raw);
+      const h = /^#{2,6}\s.*\{#([^{}]+)\}\s*$/.exec(l.raw);
       if (h && !l.code) sections.add(h[1]);
       if (l.code) continue;
       for (const id of citedOnLine(entry, l)) {

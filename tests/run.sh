@@ -1093,6 +1093,12 @@ hasnt i18n-21b.log 'ops/tables.md' "a translation pinned to the id Docusaurus gi
 sed -i '' 's/{#review_run-table-append-only-new}/{#reviewrun-table-append-only-new}/' "$REPO/$VI/ops/tables.md"
 node "$PLUGIN/scripts/i18n.mjs" status --repo "$REPO" > "$WORK/i18n-21c.log" 2>&1
 has i18n-21c.log 'review_run-table-append-only-new' "a pin without the underscore is reported, naming the id Docusaurus gives"
+# A pin may hold letters outside ASCII, as Docusaurus allows: the id is the pin, not a slug of it.
+printf -- '---\ntitle: Decisions\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\n## DP-1 · Độ hạt của job: 1 job = 1 surface\n\nOne job per surface.\n\n## Worker {#worker-lớp-b}\n\nResumable.\n' > "$REPO/docs/ops/decisions.md"
+printf -- '---\ntitle: Quyết định\nstatus: draft\nupdated: 2026-11-16\nowner: team\n---\n\n## DP-1 · Độ hạt của job {#dp-1--độ-hạt-của-job-1-job--1-surface}\n\nMỗi job một surface.\n\n## Worker {#worker-lớp-b}\n\nChạy tiếp được.\n' > "$REPO/$VI/ops/decisions.md"
+node "$PLUGIN/scripts/i18n.mjs" stamp ops/decisions.md --repo "$REPO" > /dev/null
+node "$PLUGIN/scripts/i18n.mjs" status --repo "$REPO" > "$WORK/i18n-21d.log" 2>&1
+hasnt i18n-21d.log 'ops/decisions.md' "a pin with letters outside ASCII is read as the id, in both languages"
 node --input-type=module -e "
 import { headingText } from '$PLUGIN/scripts/i18n.mjs';
 import { pagePath } from '$PLUGIN/templates/site/src/site-config.mjs';

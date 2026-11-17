@@ -38,7 +38,7 @@ export function validateProfiles(dir = PROFILES_DIR) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true }).filter((d) => d.isDirectory())) {
     const file = path.join(dir, e.name, 'profile.md');
     if (!fs.existsSync(file)) { problems.push(`${e.name}: missing profile.md`); continue; }
-    const ids = new Set([...fs.readFileSync(file, 'utf8').matchAll(/^##\s.*\{#([\w-]+)\}\s*$/gm)].map((m) => m[1]));
+    const ids = new Set([...fs.readFileSync(file, 'utf8').matchAll(/^##\s.*\{#([^{}]+)\}\s*$/gm)].map((m) => m[1]));
     for (const id of REQUIRED) if (!ids.has(id)) problems.push(`${e.name}/profile.md: missing section {#${id}}`);
     if (!fs.existsSync(path.join(dir, e.name, 'page-templates.md'))) problems.push(`${e.name}: missing page-templates.md`);
   }

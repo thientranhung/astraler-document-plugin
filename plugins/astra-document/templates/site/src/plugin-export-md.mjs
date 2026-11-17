@@ -39,7 +39,7 @@ export default function exportMarkdown(context, { cfg, isExcluded }) {
         body = body.split('\n').map((line) => {
           if (/^\s*(```|~~~)/.test(line)) { fence = !fence; return line; }
           if (fence) return line;
-          line = line.replace(/^(#{1,6}\s.*?)\s*\{#[\w-]+\}\s*$/, '$1');
+          line = line.replace(/^(#{1,6}\s.*?)\s*\{#[^{}]+\}\s*$/, '$1');
           return line.replace(/(?<!!)\[([^\]]*)\]\(([^)\s]+)\)/g, (all, label, url) => {
             const c = classifyLink(cfg, isExcluded, file, url);
             if (c.kind === 'skip') return url.startsWith('/') && !url.startsWith('//') ? `[${label}](${origin}${url})` : all;

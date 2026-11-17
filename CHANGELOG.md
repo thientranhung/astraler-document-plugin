@@ -15,6 +15,10 @@
 - Term map: one line per page in doc-check output instead of one per term, when a large set has thousands of `term-unlinked` warnings.
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
 
+## 0.14.4 (2026-11-17)
+
+- Fixed: a pinned heading id with letters outside ASCII (`{#worker-lớp-b}`) was not read as a pin, so the translation check made an id from the pin's text and reported `translation-anchor` on a correct Vietnamese heading. A pin now takes any characters up to the closing brace, as Docusaurus does, in the translation check, lint, the design and profile checks, and the Markdown export.
+
 ## 0.14.3 (2026-11-17)
 
 - A review round over many pages could fail after most of the work, when one long Codex call ended with an upstream error (`upstream_recovery_failed`), and the next run failed the same way. A round now goes to Codex in parts of `review.pagesPerCall` pages (default 8; `0` sends all pages in one call), and a part that fails is tried once more. A part that fails twice still stops the round. Contradictions between pages are only seen within one part.
