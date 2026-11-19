@@ -1203,6 +1203,64 @@ RV gate > "$WORK/review-23f.log" 2>&1; code=$?
 [ $code -eq 2 ] && has review-23f.log 'timeoutMinutes must be' "a timeout that is not a number is refused" || { bad "a timeout that is not a number is refused (exit $code)"; cat "$WORK/review-23f.log"; }
 closeall; setcfg review '{"codex":"off"}'
 
+echo "24. Portal Home in sections: general, and one per system with the full set of kinds"
+cp "$REPO/astra-docs.config.json" "$WORK/config.before-24"
+cat > "$WORK/portal-24.json" <<'JSON'
+{ "home": "/portal/",
+  "sections": [
+    { "id": "general", "title": { "en": "General", "vi": "Chung" } },
+    { "id": "mobile", "title": "Mobile", "summary": { "en": "The app", "vi": "Ứng dụng" }, "system": true },
+    { "id": "backend", "title": "Backend", "system": true },
+    { "id": "web", "title": "Web", "system": true }
+  ],
+  "parts": [
+    { "id": "docs", "section": "general", "title": "Docs Site", "href": "/", "status": "ready" },
+    { "id": "app-wireframe", "section": "mobile", "kind": "wireframe", "href": "/wireframe-app.html", "status": "draft" },
+    { "id": "app-docs", "section": "mobile", "kind": "docs", "href": "/mobile/", "status": "ready" },
+    { "id": "app-api-notes", "section": "mobile", "title": "Push setup", "href": "/mobile/push/", "status": "ready" },
+    { "id": "dash-wireframe", "section": "backend", "kind": "wireframe", "title": "Dashboard Wireframe", "href": "/wireframe-dashboard.html", "status": "draft" }
+  ] }
+JSON
+setcfg portal "$(cat "$WORK/portal-24.json")"
+node "$PLUGIN/scripts/portal.mjs" --repo "$REPO" > "$WORK/portal-24.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "a portal in sections passes" || { bad "a portal in sections passes (exit $code)"; cat "$WORK/portal-24.log"; }
+has portal-24.log 'systems: mobile 2/6, backend 1/6, web 0/6' "the check says how many kinds each system has"
+node --input-type=module -e "
+import { loadConfig } from '$PLUGIN/templates/site/src/site-config.mjs';
+import { renderPortalHome, portalNavItems } from '$PLUGIN/templates/site/src/portal.mjs';
+const cfg = loadConfig('$REPO');
+console.log(renderPortalHome(cfg, 'en'));
+console.log('VI', renderPortalHome(cfg, 'vi'));
+console.log('NAV', JSON.stringify(portalNavItems(cfg, 'en')));
+" > "$WORK/home-24.html" 2>&1
+order=$(grep -oE '<h2 class="section"[^>]*>[^<]+' "$WORK/home-24.html" | head -4 | sed 's/.*>//' | tr '\n' ',')
+[ "$order" = "General,Mobile,Backend,Web," ] && ok "sections come in the order of the config; a system with no part yet is shown too" || bad "sections come in the order of the config (got $order)"
+has home-24.html '<p class="section-summary">The app</p>' "a section can carry a summary"
+mob=$(awk '/>Mobile</{f=1} />Backend</{exit} f' "$WORK/home-24.html" | grep -oE '<h3>[^<]+' | sed 's/<h3>//' | tr '\n' ',')
+[ "$mob" = "Docs,Clickable Wireframe,Screen &#38; State Catalog,UX Explainer,Design Tokens,Design System,Push setup," ] && ok "a system shows every kind in a fixed order, then its other parts" || bad "a system shows every kind in a fixed order (got $mob)"
+[ "$(awk '/>Backend</{f=1} />Web</{exit} f' "$WORK/home-24.html" | grep -c 'card off')" = 5 ] && ok "kinds a system lacks are Not yet cards" || bad "kinds a system lacks are Not yet cards"
+has home-24.html '<h3>Dashboard Wireframe</h3>' "a part may name its kind its own way"
+has home-24.html '<h3>Wireframe bấm thử</h3>' "kind names are translated"
+has home-24.html '"value":"<span class=\"dropdown__link portal-menu-section\">Mobile</span>"' "the Project menu is grouped by section"
+cat > "$WORK/portal-24b.json" <<'JSON'
+{ "sections": [ { "id": "mobile", "title": "Mobile", "system": true }, { "id": "mobile", "title": "Again" } ],
+  "parts": [
+    { "id": "a", "section": "mobile", "kind": "wireframe", "href": "/a.html", "status": "draft" },
+    { "id": "b", "section": "mobile", "kind": "wireframe", "href": "/b.html", "status": "draft" },
+    { "id": "c", "section": "mobile", "kind": "storybook", "title": "C", "href": "/c.html", "status": "draft" },
+    { "id": "d", "section": "nowhere", "title": "D", "href": "/d.html", "status": "draft" },
+    { "id": "e", "title": "E", "href": "/e.html", "status": "draft" } ] }
+JSON
+setcfg portal "$(cat "$WORK/portal-24b.json")"
+node "$PLUGIN/scripts/portal.mjs" --repo "$REPO" > "$WORK/portal-24b.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "a wrong portal in sections fails" || bad "a wrong portal in sections fails (exit $code)"
+has portal-24b.log 'section "mobile" is declared twice' "a repeated section id is reported"
+has portal-24b.log 'part "b": section "mobile" already has a wireframe (part "a")' "a kind twice in one system is reported"
+has portal-24b.log 'part "c" has kind "storybook"; use docs, wireframe, catalog, explainer, tokens, design-system' "an unknown kind is reported"
+has portal-24b.log 'part "d" names section "nowhere", which is not in portal.sections' "a part in an unknown section is reported"
+has portal-24b.log 'part "e" has no section; with portal.sections every part names one' "a part without a section is reported"
+cp "$WORK/config.before-24" "$REPO/astra-docs.config.json"
+
 echo
 [ $fail -eq 0 ] && echo "ALL PASS (logs in $WORK)" || echo "FAILED (logs in $WORK)"
 exit $fail

@@ -43,3 +43,13 @@ blockquote.translation-fallback {
   border-left-color: var(--ifm-color-warning);
   background: var(--ifm-color-warning-contrast-background);
 }
+
+/* Section names in the Project menu (portal.sections): a label, not a link. */
+.portal-menu-section {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ifm-color-emphasis-600);
+  cursor: default;
+  pointer-events: none;
+  padding-top: 0.5rem;
+}

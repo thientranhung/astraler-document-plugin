@@ -12,11 +12,44 @@
 //                 "phase": "wireframe", "summary": { "en": "...", "vi": "..." }, "image": "/img/catalog.jpg" }]
 //   }
 // A text value is a string (both languages) or { "en": ..., "vi": ... }.
+//
+// Sections (optional): Portal Home in groups, in this order. A section with "system": true is one system of the
+// project (the app, the backend dashboard, a web app) and always shows the full set of kinds below, in that
+// order: a kind with no part is a "Not yet" card. Each part then names its "section", and in a system its
+// "kind"; a part with no kind comes after the kinds. A part's title defaults to its kind's name.
+//     "sections": [{ "id": "general", "title": { "en": "General", "vi": "Chung" } },
+//                  { "id": "mobile", "title": "Mobile", "summary": { "en": "The app", "vi": "Ứng dụng" }, "system": true }],
+//     "parts": [{ "id": "app-wireframe", "section": "mobile", "kind": "wireframe", "href": "/wireframe-app.html", "status": "draft" }]
 
 import path from 'node:path';
 
 export const PART_STATUS = ['ready', 'draft', 'not-yet'];
 export const LOCALES = ['en', 'vi'];
+// The kinds of document every system of a project has, in the order Portal Home shows them.
+export const SYSTEM_KINDS = {
+  docs: { en: 'Docs', vi: 'Tài liệu' },
+  wireframe: { en: 'Clickable Wireframe', vi: 'Wireframe bấm thử' },
+  catalog: { en: 'Screen & State Catalog', vi: 'Catalog màn hình và trạng thái' },
+  explainer: { en: 'UX Explainer', vi: 'UX Explainer' },
+  tokens: { en: 'Design Tokens', vi: 'Design Tokens' },
+  'design-system': { en: 'Design System', vi: 'Design System' },
+};
+// A part's title: its own, else the name of its kind.
+export const partTitle = (part, locale) => pick(part.title, locale) || (SYSTEM_KINDS[part.kind] ? SYSTEM_KINDS[part.kind][locale] : '');
+// The sections of Portal Home with their cards: a system gets one card per kind (the part, or a "Not yet"
+// placeholder), then its parts without a kind. Without portal.sections, one unnamed section with every part.
+export function portalSections(cfg) {
+  const p = cfg.portal;
+  const parts = Array.isArray(p.parts) ? p.parts.filter(Boolean) : [];
+  if (!Array.isArray(p.sections) || !p.sections.length) return [{ id: '', title: '', parts }];
+  const seen = new Set();
+  return p.sections.filter((s) => s && s.id && !seen.has(s.id) && seen.add(s.id)).map((s) => {
+    const own = parts.filter((x) => x.section === s.id);
+    if (!s.system) return { ...s, parts: own };
+    const byKind = Object.keys(SYSTEM_KINDS).map((kind) => own.find((x) => x.kind === kind) || { id: `${s.id}-${kind}`, kind, status: 'not-yet', placeholder: true });
+    return { ...s, parts: [...byKind, ...own.filter((x) => !SYSTEM_KINDS[x.kind])] };
+  }).filter((s) => s.system || s.parts.length);
+}
 
 const T = {
   en: { menu: 'Project', home: 'Project home', docs: 'Docs', draft: 'draft', ready: 'Ready', 'not-yet': 'Not yet', phase: 'Phase', docsVersion: 'Docs version' },
@@ -88,10 +121,16 @@ export function portalNavItems(cfg, locale) {
   const items = [];
   const home = localHome(p.home, locale);
   if (home) items.push(linkItem(t.home, home));
-  for (const part of p.parts) {
-    const href = localHref(cfg, part.href, locale);
-    if (!href || part.status === 'not-yet' || ownPaths(cfg).includes(href)) continue;
-    items.push(linkItem(`${pick(part.title, locale)}${part.status === 'draft' ? ` (${t.draft})` : ''}`, href));
+  for (const section of portalSections(cfg)) {
+    const links = [];
+    for (const part of section.parts) {
+      const href = localHref(cfg, part.href, locale);
+      if (!href || part.status === 'not-yet' || ownPaths(cfg).includes(href)) continue;
+      links.push(linkItem(`${partTitle(part, locale)}${part.status === 'draft' ? ` (${t.draft})` : ''}`, href));
+    }
+    // A section's links come under its name, which is not a link.
+    if (links.length && section.title) items.push({ type: 'html', value: `<span class="dropdown__link portal-menu-section">${escHtml(pick(section.title, locale))}</span>` });
+    items.push(...links);
   }
   // With a Portal Home the site name leads there, so the docs home gets its own item.
   const docs = home ? [{ to: '/', label: t.docs, position: 'left', activeBaseRegex: '^$' }] : [];
@@ -154,13 +193,19 @@ export function renderPortalHome(cfg, locale) {
     cfg.docsVersion ? `${t.docsVersion} ${esc(cfg.docsVersion)}${cfg.docsStatus ? ` (${esc(cfg.docsStatus)})` : ''}` : '',
   ].filter(Boolean).join(' · ');
   const statusLabel = { ready: t.ready, draft: t.draftStatus, 'not-yet': t['not-yet'] };
-  const cards = (p.parts || []).map((part) => {
+  const sections = portalSections(cfg);
+  // Without sections the cards are the page's second level; in sections, the third.
+  const h = sections[0].title ? 'h3' : 'h2';
+  const card = (part) => {
     const href = localHref(cfg, part.href, locale);
     const live = part.status !== 'not-yet' && href;
     const img = part.image ? `<div class="shot" style="background-image:url('${esc(pick(part.image, locale))}')"></div>` : '';
-    const body = `${img}<div class="text"><h2>${esc(pick(part.title, locale))}</h2>${part.summary ? `<p>${esc(pick(part.summary, locale))}</p>` : ''}<div class="tags"><span class="status ${esc(part.status)}">${esc(statusLabel[part.status] || part.status)}</span>${part.phase ? `<span class="phase">${esc(phaseLabel(part.phase, locale))}</span>` : ''}</div></div>`;
+    const body = `${img}<div class="text"><${h}>${esc(partTitle(part, locale))}</${h}>${part.summary ? `<p>${esc(pick(part.summary, locale))}</p>` : ''}<div class="tags"><span class="status ${esc(part.status)}">${esc(statusLabel[part.status] || part.status)}</span>${part.phase ? `<span class="phase">${esc(phaseLabel(part.phase, locale))}</span>` : ''}</div></div>`;
     return live ? `<a class="card" href="${esc(href)}">${body}</a>` : `<div class="card off" aria-disabled="true">${body}</div>`;
-  }).join('\n    ');
+  };
+  const main = sections[0].title
+    ? `<main>\n${sections.map((s) => `  <section>\n    <h2 class="section">${esc(pick(s.title, locale))}</h2>${s.summary ? `\n    <p class="section-summary">${esc(pick(s.summary, locale))}</p>` : ''}\n    <div class="grid">\n    ${s.parts.map(card).join('\n    ')}\n    </div>\n  </section>`).join('\n')}\n  </main>`
+    : `<main class="grid">\n    ${sections[0].parts.map(card).join('\n    ')}\n  </main>`;
   return `<!doctype html>
 <html lang="${locale}">
 <head>
@@ -184,7 +229,10 @@ export function renderPortalHome(cfg, locale) {
   .card.off{opacity:.6}
   .shot{aspect-ratio:16/9;background:#eceef0 center/cover no-repeat;border-bottom:1px solid #dadde1}
   .text{padding:14px 16px 16px}
-  h2{font-size:18px;margin-bottom:4px}
+  .text h2,.text h3{font-size:18px;margin-bottom:4px}
+  section{margin-bottom:40px}
+  h2.section{font-size:22px;margin-bottom:14px}
+  .section-summary{margin:-10px 0 14px}
   p{font-size:14px;color:#525860}
   .tags{display:flex;gap:8px;margin-top:10px;font-size:12px}
   .tags span{border:1px solid #dadde1;border-radius:999px;padding:1px 8px;color:#525860}
@@ -198,9 +246,7 @@ export function renderPortalHome(cfg, locale) {
     <div><h1>${esc(title)}</h1>${meta ? `<p class="meta">${meta}</p>` : ''}</div>
     <nav class="links"><a href="${esc(docsHome)}">${t.docs}</a><a href="${esc(otherHome)}" hreflang="${other}" lang="${other}">${other === 'vi' ? 'Tiếng Việt' : 'English'}</a></nav>
   </header>
-  <main class="grid">
-    ${cards}
-  </main>
+  ${main}
 </div>
 </body>
 </html>

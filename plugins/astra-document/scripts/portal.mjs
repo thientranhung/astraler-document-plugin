@@ -5,7 +5,9 @@
 //
 // Rules:
 //   portal-config                  a part lacks an id, a title or a known status; a ready or draft part has no
-//                                  href; an href is neither a full URL nor a path from the site root; ids repeat
+//                                  href; an href is neither a full URL nor a path from the site root; ids repeat;
+//                                  with sections: a section id repeats, a part names no section or an unknown one,
+//                                  a kind is unknown or appears twice in one system
 //   portal-home-missing            the build ran and Portal Home was not written (the site template predates
 //                                  the portal: run doc-init --update)
 //   portal-home-stale              Portal Home or requirements.json differs from what the config and the
@@ -26,7 +28,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../templates/site/src/site-config.mjs';
-import { PART_STATUS, pageRequirements, pick, renderPortalHome, requirementRegex, requirementsJson } from '../templates/site/src/portal.mjs';
+import { PART_STATUS, SYSTEM_KINDS, pageRequirements, partTitle, pick, renderPortalHome, requirementRegex, requirementsJson } from '../templates/site/src/portal.mjs';
 import { pagePath } from '../templates/site/src/site-config.mjs';
 import { excludeMatcher, makeMatcher, parseArgs, parsePage, publishedPages, toPosix } from './lib/util.mjs';
 
@@ -114,13 +116,40 @@ export function checkPortal(cfg, isExcluded, built) {
     else if (seen.has(part.id)) add('portal-config', cfgShown, `${name} is declared twice`);
     else seen.add(part.id);
     if (!part) continue;
-    if (!pick(part.title, 'en')) add('portal-config', cfgShown, `${name} has no title`);
+    if (!partTitle(part, 'en')) add('portal-config', cfgShown, `${name} has no title`);
     if (!PART_STATUS.includes(part.status)) add('portal-config', cfgShown, `${name} has status "${part.status ?? ''}"; use ${PART_STATUS.join(', ')}`);
     for (const locale of ['en', 'vi']) {
       const href = pick(part.href, locale);
       if (!href && part.status !== 'not-yet') add('portal-config', cfgShown, `${name} is ${part.status} and has no href (${locale})`);
       else if (href && !isPath(href)) add('portal-config', cfgShown, `${name}: href "${href}" must be a full URL or a path from the site root`);
     }
+  }
+  // Sections: each part in one declared section; in a system, each kind at most once.
+  const systems = [];
+  if (p.sections != null) {
+    if (!Array.isArray(p.sections)) add('portal-config', cfgShown, 'portal.sections must be a list of sections');
+    const ids = new Map();
+    for (const [i, s] of (Array.isArray(p.sections) ? p.sections : []).entries()) {
+      if (!s || !s.id) { add('portal-config', cfgShown, `section ${i + 1} has no id`); continue; }
+      if (ids.has(s.id)) { add('portal-config', cfgShown, `section "${s.id}" is declared twice`); continue; }
+      if (!pick(s.title, 'en')) add('portal-config', cfgShown, `section "${s.id}" has no title`);
+      ids.set(s.id, s);
+    }
+    const kinds = Object.keys(SYSTEM_KINDS);
+    const taken = new Map();
+    for (const part of parts) {
+      if (!part || !part.id) continue;
+      const name = `part "${part.id}"`;
+      if (!part.section) { add('portal-config', cfgShown, `${name} has no section; with portal.sections every part names one`); continue; }
+      const s = ids.get(part.section);
+      if (!s) { add('portal-config', cfgShown, `${name} names section "${part.section}", which is not in portal.sections`); continue; }
+      if (part.kind == null) continue;
+      if (!kinds.includes(part.kind)) { add('portal-config', cfgShown, `${name} has kind "${part.kind}"; use ${kinds.join(', ')}`); continue; }
+      const key = `${s.id}/${part.kind}`;
+      if (taken.has(key)) add('portal-config', cfgShown, `${name}: section "${s.id}" already has a ${part.kind} (part "${taken.get(key)}")`);
+      else taken.set(key, part.id);
+    }
+    for (const s of ids.values()) if (s.system) systems.push(`${s.id} ${kinds.filter((k) => taken.has(`${s.id}/${k}`) && parts.find((x) => x?.id === taken.get(`${s.id}/${k}`))?.status !== 'not-yet').length}/${kinds.length}`);
   }
   for (const locale of ['en', 'vi']) {
     const home = pick(p.home, locale);
@@ -211,7 +240,7 @@ export function checkPortal(cfg, isExcluded, built) {
     }
   }
 
-  const summary = [`${parts.length} part(s): ${PART_STATUS.map((s) => `${parts.filter((x) => x?.status === s).length} ${s}`).join(', ')}`, ...stats].join('; ');
+  const summary = [`${parts.length} part(s): ${PART_STATUS.map((s) => `${parts.filter((x) => x?.status === s).length} ${s}`).join(', ')}`, ...(systems.length ? [`systems: ${systems.join(', ')}`] : []), ...stats].join('; ');
   return { problems, warnings, summary };
 }
 

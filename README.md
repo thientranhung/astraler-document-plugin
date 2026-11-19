@@ -135,6 +135,24 @@ Declare the parts in `portal` in `astra-docs.config.json`. A text value is a str
 
 What the site does with it:
 
+A project with more than one system (an app and a backend dashboard, say) groups Portal Home in sections. Each system has its own set of documents, and every system has the same kinds: Docs, Clickable Wireframe, Screen & State Catalog, UX Explainer, Design Tokens, Design System. A section marked `"system": true` always shows all six, in that order; a kind with no part is a "Not yet" card, so a reader sees what each system still lacks. Other sections (a General one for the docs site and the PRD) show the parts they hold.
+
+```json
+"sections": [
+  { "id": "general", "title": { "en": "General", "vi": "Chung" } },
+  { "id": "mobile", "title": "Mobile", "summary": { "en": "The app", "vi": "Ứng dụng" }, "system": true },
+  { "id": "backend", "title": "Backend", "system": true }
+],
+"parts": [
+  { "id": "docs", "section": "general", "title": "Docs Site", "href": "/docs/", "status": "ready" },
+  { "id": "app-docs", "section": "mobile", "kind": "docs", "href": "/docs/mobile/", "status": "ready" },
+  { "id": "app-wireframe", "section": "mobile", "kind": "wireframe", "href": "/wireframe-app.html", "status": "draft" },
+  { "id": "dash-wireframe", "section": "backend", "kind": "wireframe", "title": "Dashboard Wireframe", "href": "/wireframe-dashboard.html", "status": "draft" }
+]
+```
+
+With `sections`, every part names its `section`. In a system, `kind` is one of `docs`, `wireframe`, `catalog`, `explainer`, `tokens`, `design-system`, each at most once; the title defaults to the kind's name in each language. A part with no kind comes after the six. Sections and parts appear in the order of the config, and the Project menu is grouped the same way. Without `sections` Portal Home is one grid, as before.
+
 - The docs navbar gets a Project menu: Portal Home and every part that has a page, in the reader's language. Parts not reached yet stay off the menu. With `home` set, the site name in the navbar leads to Portal Home, and a Docs item leads to the docs home. The site template overrides `src/theme/Logo` for this; a project with its own Logo override keeps it only if it stops using `doc-init --update` for that file.
 - Each build writes, beside the build folder, `<siteDir>/portal/index.html` and `portal/vi/index.html` (Portal Home, with the phase and `docsVersion`), and, when `requirementPages` is set, `portal/requirements.json` and `portal/vi/requirements.json` (`{ "REQ-1": { "requirement": ..., "acceptance": ..., "page": "docs/prd/feed.md", "url": "/docs/prd/feed/#REQ-1" } }`, `url` in the file's language, from the table rows of those pages that start with a requirement id). The build fails when the two languages define different ids. The project's own staging copies these files to where Portal Home is served.
 
@@ -144,7 +162,7 @@ The UI map (`uiMap`) ties the UI to requirements and states, one file shared by 
 { "screens": { "orders": { "title": "Orders", "requirements": ["REQ-1"], "states": [{ "object": "Order", "label": "Waiting" }] } } }
 ```
 
-doc-check's `portal` section checks the parts (`portal-config`), that the build wrote Portal Home (`portal-home-missing`) and that it and `requirements.json` match the config and pages as they are now (`portal-home-stale`, so a stale page is caught without a build), that both languages define the same requirement ids and each id once (`portal-requirements`), that every id in the UI map and in a part's `source` is defined on the requirement pages (`portal-ui-requirement`, `portal-part-requirement`), and that every state is a UI label of its object in the `{#names}` table (`portal-ui-state`; a label still marked *(to confirm)* is a warning). The names tables of both languages are read, so the object may be written in either; the columns are found by header (`Object` or `Đối tượng`, `UI label` or `Chữ trên app`), or set with `portal.namesColumns`, for example `{ "object": 0, "label": 2 }`. Links to Portal Home and the parts are not checked as pages of the docs site. `requirementPattern` in `portal` replaces the default `REQ-n` ids.
+doc-check's `portal` section checks the parts and sections (`portal-config`: a part with no section or an unknown one, a kind that is unknown or twice in one system), says how many of the six kinds each system has (`systems: mobile 3/6, backend 1/6`), that the build wrote Portal Home (`portal-home-missing`) and that it and `requirements.json` match the config and pages as they are now (`portal-home-stale`, so a stale page is caught without a build), that both languages define the same requirement ids and each id once (`portal-requirements`), that every id in the UI map and in a part's `source` is defined on the requirement pages (`portal-ui-requirement`, `portal-part-requirement`), and that every state is a UI label of its object in the `{#names}` table (`portal-ui-state`; a label still marked *(to confirm)* is a warning). The names tables of both languages are read, so the object may be written in either; the columns are found by header (`Object` or `Đối tượng`, `UI label` or `Chữ trên app`), or set with `portal.namesColumns`, for example `{ "object": 0, "label": 2 }`. Links to Portal Home and the parts are not checked as pages of the docs site. `requirementPattern` in `portal` replaces the default `REQ-n` ids.
 
 ## Two languages
 
