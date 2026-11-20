@@ -1261,6 +1261,48 @@ has portal-24b.log 'part "d" names section "nowhere", which is not in portal.sec
 has portal-24b.log 'part "e" has no section; with portal.sections every part names one' "a part without a section is reported"
 cp "$WORK/config.before-24" "$REPO/astra-docs.config.json"
 
+echo "25. A version on each Portal card: docsVersion on docs cards, a declared version elsewhere"
+cp "$REPO/astra-docs.config.json" "$WORK/config.before-25"
+setcfg docsVersion '"2.3"'
+cat > "$WORK/portal-25.json" <<'JSON'
+{ "home": "/portal/",
+  "sections": [
+    { "id": "general", "title": "General" },
+    { "id": "mobile", "title": "Mobile", "system": true } ],
+  "parts": [
+    { "id": "docs", "section": "general", "title": "Docs Site", "href": "/docs/", "status": "ready" },
+    { "id": "app-docs", "section": "mobile", "kind": "docs", "href": "/docs/mobile/", "status": "ready" },
+    { "id": "app-wireframe", "section": "mobile", "kind": "wireframe", "href": "/wireframe-app.html", "status": "draft", "version": "0.4" },
+    { "id": "old-docs", "section": "general", "title": "Old Docs", "href": "/archive/", "status": "ready" },
+    { "id": "app-catalog", "section": "mobile", "kind": "catalog", "href": "/catalog.html", "status": "draft" },
+    { "id": "app-tokens", "section": "mobile", "kind": "tokens", "href": "/tokens.html", "status": "ready", "version": "build 12" } ] }
+JSON
+setcfg portal "$(cat "$WORK/portal-25.json")"
+node "$PLUGIN/scripts/portal.mjs" --repo "$REPO" > "$WORK/portal-25.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "a portal with versions passes" || { bad "a portal with versions passes (exit $code)"; cat "$WORK/portal-25.log"; }
+node --input-type=module -e "
+import { loadConfig } from '$PLUGIN/templates/site/src/site-config.mjs';
+import { renderPortalHome } from '$PLUGIN/templates/site/src/portal.mjs';
+const cfg = loadConfig('$REPO');
+for (const l of ['en', 'vi']) console.log(renderPortalHome(cfg, l));
+" > "$WORK/home-25.html" 2>&1
+cardv() { grep "<h3>$1</h3>" "$WORK/home-25.html" | head -1 | grep -oE '<span class="version"[^>]*>[^<]*' | sed 's/.*>//'; }
+[ "$(cardv 'Docs Site')" = "v2.3" ] && ok "the docs site card shows docsVersion" || bad "the docs site card shows docsVersion (got $(cardv 'Docs Site'))"
+[ "$(cardv 'Docs')" = "v2.3" ] && ok "a system's docs card shows docsVersion" || bad "a system's docs card shows docsVersion (got $(cardv 'Docs'))"
+[ "$(cardv 'Clickable Wireframe')" = "v0.4" ] && ok "a declared version is shown with a v" || bad "a declared version is shown with a v (got $(cardv 'Clickable Wireframe'))"
+[ "$(cardv 'Design Tokens')" = "build 12" ] && ok "a version that is not a number is shown as written" || bad "a version that is not a number is shown as written (got $(cardv 'Design Tokens'))"
+[ -z "$(cardv 'Screen &#38; State Catalog')" ] && ok "a part with no version shows none" || bad "a part with no version shows none"
+[ -z "$(cardv 'Old Docs')" ] && ok "a part outside the docs site does not take docsVersion" || bad "a part outside the docs site does not take docsVersion"
+[ -z "$(cardv 'Design System')" ] && ok "a Not yet card shows no version" || bad "a Not yet card shows no version"
+has home-25.html 'title="Version">v0.4' "the version tag is named for a reader"
+has home-25.html 'title="Phiên bản">v0.4' "the version tag is named in Vietnamese"
+setcfg portal '{"parts":[{"id":"a","title":"A","href":"/a.html","status":"draft","version":""},{"id":"b","title":"B","href":"/b.html","status":"draft","version":{"x":1}}]}'
+node "$PLUGIN/scripts/portal.mjs" --repo "$REPO" > "$WORK/portal-25b.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "a wrong version fails" || bad "a wrong version fails (exit $code)"
+has portal-25b.log 'part "a" has version ""; use a text such as "1.2"' "an empty version is reported"
+has portal-25b.log 'part "b" has version {"x":1}; use a text such as "1.2"' "a version that is not text is reported"
+cp "$WORK/config.before-25" "$REPO/astra-docs.config.json"
+
 echo
 [ $fail -eq 0 ] && echo "ALL PASS (logs in $WORK)" || echo "FAILED (logs in $WORK)"
 exit $fail

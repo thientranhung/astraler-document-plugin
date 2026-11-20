@@ -9,9 +9,12 @@
 //     "phase": "wireframe",                                optional, the phase the project is in
 //     "parts": [{ "id": "catalog", "title": { "en": "Screen catalog", "vi": "Catalog màn hình" },
 //                 "href": { "en": "/en/catalog.html", "vi": "/catalog.html" }, "status": "ready",
-//                 "phase": "wireframe", "summary": { "en": "...", "vi": "..." }, "image": "/img/catalog.jpg" }]
+//                 "phase": "wireframe", "summary": { "en": "...", "vi": "..." }, "image": "/img/catalog.jpg",
+//                 "version": "1.2" }]
 //   }
 // A text value is a string (both languages) or { "en": ..., "vi": ... }.
+// A card shows the part's "version"; a part with none that links into the docs site (the docs home, or a part
+// of kind "docs" under baseUrl) shows docsVersion, the version of the whole documentation set.
 //
 // Sections (optional): Portal Home in groups, in this order. A section with "system": true is one system of the
 // project (the app, the backend dashboard, a web app) and always shows the full set of kinds below, in that
@@ -52,8 +55,8 @@ export function portalSections(cfg) {
 }
 
 const T = {
-  en: { menu: 'Project', home: 'Project home', docs: 'Docs', draft: 'draft', ready: 'Ready', 'not-yet': 'Not yet', phase: 'Phase', docsVersion: 'Docs version' },
-  vi: { menu: 'Dự án', home: 'Trang dự án', docs: 'Tài liệu', draft: 'nháp', ready: 'Sẵn sàng', 'not-yet': 'Chưa có', phase: 'Giai đoạn', docsVersion: 'Phiên bản tài liệu' },
+  en: { menu: 'Project', home: 'Project home', docs: 'Docs', draft: 'draft', ready: 'Ready', 'not-yet': 'Not yet', phase: 'Phase', docsVersion: 'Docs version', version: 'Version' },
+  vi: { menu: 'Dự án', home: 'Trang dự án', docs: 'Tài liệu', draft: 'nháp', ready: 'Sẵn sàng', 'not-yet': 'Chưa có', phase: 'Giai đoạn', docsVersion: 'Phiên bản tài liệu', version: 'Phiên bản' },
 };
 export const portalText = (locale) => T[locale] || T.en;
 T.en.draftStatus = 'Draft';
@@ -91,6 +94,18 @@ export function localHome(v, locale) {
 // The site's own addresses, so the docs part is not linked from its own navbar in either language, whether
 // its href names one address for both languages or one per language.
 const ownPaths = (cfg) => [cfg.baseUrl, `${cfg.baseUrl}vi/`];
+
+// The version a card shows: the part's own, else docsVersion for a part that links into the docs site.
+// "1.2" is shown as v1.2; a version that does not start with a digit is shown as written.
+export function partVersion(cfg, part, locale) {
+  if (part.status === 'not-yet') return '';
+  let v = part.version != null ? String(part.version).trim() : '';
+  if (!v && cfg.docsVersion) {
+    const href = localHref(cfg, part.href, locale);
+    if (href && (ownPaths(cfg).includes(href) || (part.kind === 'docs' && href.startsWith(cfg.baseUrl) && !href.startsWith('//')))) v = String(cfg.docsVersion);
+  }
+  return v && /^\d/.test(v) ? `v${v}` : v;
+}
 
 // Phases the portal knows by id get a label in each language; any other value is shown as written.
 const PHASES = {
@@ -199,8 +214,9 @@ export function renderPortalHome(cfg, locale) {
   const card = (part) => {
     const href = localHref(cfg, part.href, locale);
     const live = part.status !== 'not-yet' && href;
+    const version = partVersion(cfg, part, locale);
     const img = part.image ? `<div class="shot" style="background-image:url('${esc(pick(part.image, locale))}')"></div>` : '';
-    const body = `${img}<div class="text"><${h}>${esc(partTitle(part, locale))}</${h}>${part.summary ? `<p>${esc(pick(part.summary, locale))}</p>` : ''}<div class="tags"><span class="status ${esc(part.status)}">${esc(statusLabel[part.status] || part.status)}</span>${part.phase ? `<span class="phase">${esc(phaseLabel(part.phase, locale))}</span>` : ''}</div></div>`;
+    const body = `${img}<div class="text"><${h}>${esc(partTitle(part, locale))}</${h}>${part.summary ? `<p>${esc(pick(part.summary, locale))}</p>` : ''}<div class="tags"><span class="status ${esc(part.status)}">${esc(statusLabel[part.status] || part.status)}</span>${part.phase ? `<span class="phase">${esc(phaseLabel(part.phase, locale))}</span>` : ''}${version ? `<span class="version" title="${esc(t.version)}">${esc(version)}</span>` : ''}</div></div>`;
     return live ? `<a class="card" href="${esc(href)}">${body}</a>` : `<div class="card off" aria-disabled="true">${body}</div>`;
   };
   const main = sections[0].title
@@ -236,6 +252,7 @@ export function renderPortalHome(cfg, locale) {
   p{font-size:14px;color:#525860}
   .tags{display:flex;gap:8px;margin-top:10px;font-size:12px}
   .tags span{border:1px solid #dadde1;border-radius:999px;padding:1px 8px;color:#525860}
+  .tags .version{margin-left:auto;border-color:transparent;font-variant-numeric:tabular-nums}
   .status.ready{border-color:#2e8555;color:#2e8555}
   .status.draft{border-color:#a96b00;color:#a96b00}
 </style>

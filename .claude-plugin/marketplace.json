@@ -11,7 +11,7 @@
       "name": "astra-document",
       "source": "./plugins/astra-document",
       "description": "Documentation for a project, by reader role: write pages from the project's sources of truth (code for backends and mobile apps, requirements and decisions for product, requirements and prototype for design), build a bilingual Docusaurus site in place, and check it with a harness (build, links, anchors, drift, role rules, Codex review).",
-      "version": "0.16.0",
+      "version": "0.17.0",
       "category": "documentation",
       "keywords": [
         "documentation",

@@ -117,6 +117,7 @@ export function checkPortal(cfg, isExcluded, built) {
     else seen.add(part.id);
     if (!part) continue;
     if (!partTitle(part, 'en')) add('portal-config', cfgShown, `${name} has no title`);
+    if (part.version != null && !((typeof part.version === 'string' && part.version.trim()) || typeof part.version === 'number')) add('portal-config', cfgShown, `${name} has version ${JSON.stringify(part.version)}; use a text such as "1.2"`);
     if (!PART_STATUS.includes(part.status)) add('portal-config', cfgShown, `${name} has status "${part.status ?? ''}"; use ${PART_STATUS.join(', ')}`);
     for (const locale of ['en', 'vi']) {
       const href = pick(part.href, locale);
