@@ -30,7 +30,7 @@ Writes pages from the sources of truth, in the order a reader needs them. What t
    node "${CLAUDE_PLUGIN_ROOT}/scripts/check.mjs"
    ```
 
-   Add `--no-codex` when you were told not to call Codex. The page is done only when this run exits 0. The agent's own report of a clean check does not count: it may predate its last edit. If the run fails, send the problems back to the agent or fix them, and run it again.
+   Add `--no-codex` when you were told not to call the reviewer. The page is done only when this run exits 0. The agent's own report of a clean check does not count: it may predate its last edit. If the run fails, send the problems back to the agent or fix them, and run it again.
 
 8. After the frame and the first three or four pages exist, run doc-reader-test. Fix what it finds before writing the rest.
 
@@ -46,7 +46,7 @@ When asked to translate a folder or a set of pages (`translate guides/**`, "tran
 
 1. Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/i18n.mjs" coverage --pages "<globs>" --json` from the target repo. It lists the pages that need a translation, `missing` or `stale`, reading-path pages first. With no globs given, take the reading-path pages.
 2. Tell the user how many pages that is and that each is one doc-writer hand-off. For more than five pages, wait for a yes before starting; offer to start with the reading-path pages.
-3. Hand each page to `astra-document:doc-writer` as a translation only: the original stays as it is. The agent translates, pins every heading to the original's id, and runs `i18n.mjs stamp <page>`. In a batch, tell the agent to check its page with `node "${CLAUDE_PLUGIN_ROOT}/scripts/i18n.mjs" status` (no build, no Codex call) instead of the full doc-check, which builds the whole site each time.
+3. Hand each page to `astra-document:doc-writer` as a translation only: the original stays as it is. The agent translates, pins every heading to the original's id, and runs `i18n.mjs stamp <page>`. In a batch, tell the agent to check its page with `node "${CLAUDE_PLUGIN_ROOT}/scripts/i18n.mjs" status` (no build, no reviewer call) instead of the full doc-check, which builds the whole site each time.
 4. After the batch, run doc-check once (the build and the links in both languages) and report the new count (`translations: N/M pages`) and what is left.
 
 ## Done when

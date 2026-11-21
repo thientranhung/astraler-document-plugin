@@ -1,6 +1,6 @@
 ---
 name: doc-check
-description: Run the documentation harness on the current repository and fix or report what it finds. Lints the Markdown source, builds the site, checks every link and anchor in the built HTML, runs drift checks when enabled, and finishes with a cross-check of changed pages by a second model when Codex is available. Use after any docs change and before calling docs work done.
+description: Run the documentation harness on the current repository and fix or report what it finds. Lints the Markdown source, builds the site, checks every link and anchor in the built HTML, runs drift checks when enabled, and finishes with a cross-check of changed pages by a separate reviewer (a Claude session, or Codex when the repo turns it on). Use after any docs change and before calling docs work done.
 argument-hint: "[--no-build] [--no-drift] [--no-review] [--no-codex]"
 ---
 
@@ -16,7 +16,7 @@ Read the target repo's `CLAUDE.md` and `AGENTS.md` before changing any page; the
 node "${CLAUDE_PLUGIN_ROOT}/scripts/check.mjs" --no-review
 ```
 
-Fix what they report until none is left. Then, unless `review.codex` in the config is `off`, tell the user that the next step sends the changed pages to Codex on their ChatGPT quota, and run the whole check:
+Fix what they report until none is left. Then, unless the review is off (`review.claude` and `review.codex` both `off`), tell the user that the next step sends the changed pages to the reviewer (a Claude session on their Claude account, or Codex on their ChatGPT quota when `review.codex` is on), and run the whole check:
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/check.mjs" --no-build
@@ -80,23 +80,23 @@ Each step prints a `== <step>: ok` or `== <step>: N problem(s)` line; each role 
 | `product-requirement-duplicate` | A requirement id is defined on two pages (a table row starting with it, a `REQ-n:` list item, or a heading) | Keep the definition on one page and link to its row from the other: `[REQ-2](plants.md#REQ-2)` |
 | `*-undocumented`, `*-stale` | Drift between code and docs | See the doc-drift skill |
 | `review-blocker`, `review-pending` | A second model found a problem on a changed page, or answers wait for its next look | See the doc-review skill |
-| `review-required` | `review.codex` is `required` and the run used `--no-review` | Run the check without the flag |
+| `review-required` | `review.claude` or `review.codex` is `required` and the run used `--no-review` | Run the check without the flag |
 
 Anchors are checked against the built HTML because Docusaurus' own anchor warning is wrong for row ids such as `#ERR-12`; that warning is switched off in the site config and this check replaces it.
 
 ## Two languages
 
-Pages exist in English (the docs folder) and Vietnamese (`<siteDir>/i18n/vi/docusaurus-plugin-content-docs/current/`). `i18n.source` in the config names the original; a problem in a translation is reported on the translation file. While `i18n.missing` is `warn` (a repo still being translated), `translation-missing` is a warning for pages unchanged against `i18n.base` in git (the main branch; committing a page on a working branch does not make it old), and an error for a page that is new or was edited, untracked files included: translate that page. Outside git every missing translation is a warning. With only warnings left the check can still be clean, the Codex review still runs, and the last line ends with `translations: N/M pages`. Report that count; a clean check in this mode does not mean the set is translated. The i18n step then also prints `coverage by group:` and `reading path, not translated yet:`; propose translating those reading-path pages first (doc-write, translate a batch). With English as the original, a translated page that links to an untranslated one keeps working: the link goes to that page under `/vi/`, which shows the English text until it is translated. With Vietnamese as the original, a page without an English file is not built in either language and links to it fail the check, because Docusaurus builds only pages that exist in English. The warning for that page lists the links that point at it; translate the page, or take those links out until it is.
+Pages exist in English (the docs folder) and Vietnamese (`<siteDir>/i18n/vi/docusaurus-plugin-content-docs/current/`). `i18n.source` in the config names the original; a problem in a translation is reported on the translation file. While `i18n.missing` is `warn` (a repo still being translated), `translation-missing` is a warning for pages unchanged against `i18n.base` in git (the main branch; committing a page on a working branch does not make it old), and an error for a page that is new or was edited, untracked files included: translate that page. Outside git every missing translation is a warning. With only warnings left the check can still be clean, the review still runs, and the last line ends with `translations: N/M pages`. Report that count; a clean check in this mode does not mean the set is translated. The i18n step then also prints `coverage by group:` and `reading path, not translated yet:`; propose translating those reading-path pages first (doc-write, translate a batch). With English as the original, a translated page that links to an untranslated one keeps working: the link goes to that page under `/vi/`, which shows the English text until it is translated. With Vietnamese as the original, a page without an English file is not built in either language and links to it fail the check, because Docusaurus builds only pages that exist in English. The warning for that page lists the links that point at it; translate the page, or take those links out until it is.
 
 A translation is stale when the original's body, `title`, `sidebar_label` or `description` changed after it was stamped; `status`, `updated` and `owner` do not count. Fix a stale translation by translating what changed in the original. Stamp it only after that: the stamp is the statement that the translation is current.
 
 ## The review step
 
-When lint, build, links and drift are all clean and `review.codex` in the config is not `off`, the check ends by sending changed pages to Codex (the doc-review skill). Translation problems (`translation-*`) do not hold the review back: the originals are reviewed first, and translating after the review means translating once. The check still fails until the translations are done. This uses the ChatGPT quota of the logged-in account. Pages that were already reviewed in their current form are not sent again.
+When lint, build, links and drift are all clean and a reviewer is on, the check ends by sending changed pages to it (the doc-review skill). The reviewer is a Claude session that `review.mjs` starts, or Codex when `review.codex` is `optional` or `required`. Translation problems (`translation-*`) do not hold the review back: the originals are reviewed first, and translating after the review means translating once. The check still fails until the translations are done. A Claude review uses the Claude account of whoever runs the check; a Codex review, the ChatGPT quota of the logged-in account. Pages that were already reviewed in their current form are not sent again.
 
-The last line always says what happened to the review: `passed`, `off`, `not run`, or `NOT REVIEWED` with the reason when Codex is missing and the setting is `optional`. With `required` and no Codex the check exits 2, and with `required` and `--no-review` it reports `review-required` and exits 1.
+The last line always says what happened to the review: `passed`, `off`, `not run`, or `NOT REVIEWED` with the reason when the reviewer's CLI is missing and its setting is `optional`. With `required` and no CLI the check exits 2, and with `required` and `--no-review` it reports `review-required` and exits 1.
 
-When no Codex call is approved, run the whole check with `--no-codex`. It never calls Codex: it is clean when every changed page was already reviewed in its current form, and reports `review-pending` with the pages that still need a review otherwise. Use it to finish a check after a review, instead of stopping at `--no-review`.
+When no reviewer call is approved, run the whole check with `--no-codex` (it applies to the Claude reviewer too). It never calls a reviewer: it is clean when every changed page was already reviewed in its current form, and reports `review-pending` with the pages that still need a review otherwise. Use it to finish a check after a review, instead of stopping at `--no-review`.
 
 ## Fixing
 

@@ -55,4 +55,4 @@ Readers for doc-reader-test, each with a task that has an end. Take the names fr
 
 ## Review against {#review}
 
-The Codex review and doc-drift check these pages against the code. Drift extractors cover routes, environment variables and tables.
+The review and doc-drift check these pages against the code. Drift extractors cover routes, environment variables and tables.

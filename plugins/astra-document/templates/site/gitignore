@@ -5,7 +5,7 @@
 .md-export
 .DS_Store
 npm-debug.log*
-# raw Codex output of doc-review; the review records beside it are meant to be committed
+# raw reviewer output of doc-review; the review records beside it are meant to be committed
 reviews/.raw
 /portal
 reviews/.lock

@@ -1,28 +1,77 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["findings", "pages_reviewed", "summary"],
+  "required": [
+    "findings",
+    "pages_reviewed",
+    "summary",
+    "checked"
+  ],
   "properties": {
     "findings": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["page", "quote", "kind", "severity", "problem", "evidence"],
+        "required": [
+          "page",
+          "quote",
+          "kind",
+          "severity",
+          "problem",
+          "evidence",
+          "confidence"
+        ],
         "properties": {
-          "page": { "type": "string" },
-          "quote": { "type": "string" },
+          "page": {
+            "type": "string"
+          },
+          "quote": {
+            "type": "string"
+          },
           "kind": {
             "type": "string",
-            "enum": ["contradicts-code", "not-in-code", "invented-number", "cross-page-contradiction", "undefined-term", "mixed-diataxis", "missing-to-confirm"]
+            "enum": [
+              "contradicts-code",
+              "not-in-code",
+              "invented-number",
+              "cross-page-contradiction",
+              "undefined-term",
+              "mixed-diataxis",
+              "missing-to-confirm"
+            ]
           },
-          "severity": { "type": "string", "enum": ["blocker", "major", "minor"] },
-          "problem": { "type": "string" },
-          "evidence": { "type": "string" }
+          "severity": {
+            "type": "string",
+            "enum": [
+              "blocker",
+              "major",
+              "minor"
+            ]
+          },
+          "problem": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "confidence": {
+            "type": "number"
+          }
         }
       }
     },
-    "pages_reviewed": { "type": "array", "items": { "type": "string" } },
-    "summary": { "type": "string" }
+    "pages_reviewed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "summary": {
+      "type": "string"
+    },
+    "checked": {
+      "type": "string"
+    }
   }
 }

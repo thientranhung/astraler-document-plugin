@@ -15,17 +15,17 @@
 //      version docsVersion is shown on the built home page; warns when pages changed and it was not bumped
 //      portal  the parts in "portal", Portal Home, the UI map against the requirement pages and the names table
 //   4. drift   docs vs code, only when drift.enabled is true in astra-docs.config.json
-//   5. review  a second model (Codex) reviews changed pages against the code; runs only when
-//              steps 1 to 4 are clean and review.codex is not "off". See review.mjs.
+//   5. review  a separate reviewer (a Claude session, or Codex when review.codex is on) reviews changed pages
+//              against the code; runs only when steps 1 to 4 are clean and a reviewer is on. See review.mjs.
 //
-//   --no-review skips step 5. --no-codex runs it without ever calling Codex: the check passes when
+//   --no-review skips step 5. --no-codex runs it without ever calling the reviewer: the check passes when
 //   every changed page was already reviewed in its current form, and reports review-pending otherwise.
 //
-// Exit code: 0 clean, 1 problems found, 2 could not run (also: review required but Codex missing).
+// Exit code: 0 clean, 1 problems found, 2 could not run (also: review required but its CLI missing).
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { loadConfig } from '../templates/site/src/site-config.mjs';
+import { activeReviewer, loadConfig } from '../templates/site/src/site-config.mjs';
 import { excludeMatcher, parseArgs, parsePage, publishedPages } from './lib/util.mjs';
 import { lint, checkHome } from './lint.mjs';
 import { checkFreshness } from './freshness.mjs';
@@ -148,11 +148,12 @@ if (cfg.drift.enabled && !opt['no-drift']) {
 
 // The model review costs quota, so it runs last and only on a mechanically clean tree.
 let review = 'off';
-if (cfg.review.codex !== 'off') {
+const reviewerName = activeReviewer(cfg);
+if (reviewerName) {
   if (opt['no-review']) {
     review = 'not run (--no-review)';
     // With "required", skipping the review cannot count as a clean check.
-    if (cfg.review.codex === 'required' && !all.length) section('review', [{ rule: 'review-required', file: path.basename(cfg.configFile), line: 0, message: 'review.codex is "required" and the review was skipped with --no-review; run the check without the flag' }]);
+    if (cfg.review[reviewerName] === 'required' && !all.length) section('review', [{ rule: 'review-required', file: path.basename(cfg.configFile), line: 0, message: `review.${reviewerName} is "required" and the review was skipped with --no-review; run the check without the flag` }]);
   }
   // Translations do not block the review of the originals: translating after the review means translating once.
   else if (all.some((p) => !p.rule.startsWith('translation-'))) review = 'not run, the checks above have to pass first';

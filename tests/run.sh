@@ -28,6 +28,9 @@ mkdir -p "$WORK"
 # Every codex call in this script goes to a stand-in, so the suite never spends model quota.
 export ASTRALER_DOC_CODEX="$ROOT/tests/fake-codex.sh"
 export FAKE_CODEX_CALLS="$WORK/codex-calls"; rm -f "$FAKE_CODEX_CALLS"
+# The Claude reviewer too: a stand-in that answers with no findings unless FAKE_CLAUDE_OUT says otherwise.
+export ASTRALER_DOC_CLAUDE="$ROOT/tests/fake-claude.sh"
+export FAKE_CLAUDE_CALLS="$WORK/claude-calls"; rm -f "$FAKE_CLAUDE_CALLS"
 # Answers of an earlier, interrupted run would be read first (codex-out.json.<call number>).
 rm -f "$WORK"/codex-out.json*
 calls() { cat "$FAKE_CODEX_CALLS" 2>/dev/null || echo 0; }
@@ -81,7 +84,7 @@ git -C "$WORK/adopt-git" init -q -b main; git -C "$WORK/adopt-git" add -A; git -
 node "$PLUGIN/scripts/init.mjs" --repo "$WORK/adopt-git" --no-install > "$WORK/init-adopt-git.log" 2>&1
 grep -q '"base": "main"' "$WORK/adopt-git/astra-docs.config.json" && ok "init in a git repo: i18n.base is the main branch" || bad "init in a git repo: i18n.base is the main branch"
 has init-adopt-git.log 'judged against "main" (i18n.base)' "init prints the base it chose"
-grep -A3 '"review"' "$WORK/adopt-git/astra-docs.config.json" | grep -q '"base": "HEAD"' && ok "init: review.base stays HEAD" || bad "init: review.base stays HEAD"
+[ "$(node -e 'console.log(JSON.parse(require("fs").readFileSync(process.argv[1])).review.base)' "$WORK/adopt-git/astra-docs.config.json")" = "HEAD" ] && ok "init: review.base stays HEAD" || bad "init: review.base stays HEAD"
 node "$PLUGIN/scripts/i18n.mjs" status --repo "$WORK/adopt" > "$WORK/adopt-status.log" 2>&1; code=$?
 [ $code -eq 0 ] && ok "warn outside git: missing translations only warn" || bad "warn outside git: exit 0 (got $code)"
 has adopt-status.log 'not a git repository, so new pages cannot be told from old ones' "warn outside git: says changed pages are unknown"
@@ -259,7 +262,7 @@ cat > "$WORK/codex-out.json" <<'JSON'
 JSON
 export FAKE_CODEX_OUT="$WORK/codex-out.json"
 
-setcfg review '{"codex":"off"}'
+setcfg review '{"codex":"off","claude":"off"}'
 expect 0 "off: exit 0" RV auto; has review.log 'doc-review: off' "off: says off"
 setcfg review '{"codex":"optional"}'
 ASTRALER_DOC_CODEX=/nonexistent/codex expect 0 "optional, codex missing: exit 0" RV auto; has review.log 'skipped' "optional, codex missing: says skipped"
@@ -512,7 +515,7 @@ mv "$REPO/docs-site.config.json" "$REPO/astra-docs.config.json"
 printf -- '---\ntitle: Draft note\ndraft: true\nstatus: draft\nupdated: 2026-11-14\nowner: platform team\n---\n\nNot ready.\n' > "$REPO/docs/reference/draft-note.md"
 syncvi reference/draft-note.md
 setcfg baseUrl '"/docs/"'
-setcfg review '{"codex":"off"}'
+setcfg review '{"codex":"off","claude":"off"}'
 node "$PLUGIN/scripts/check.mjs" --repo "$REPO" > "$WORK/check-baseurl.log" 2>&1; code=$?
 [ $code -eq 0 ] && ok "base URL /docs/: doc-check clean in both languages" || { bad "base URL /docs/: doc-check clean (got $code)"; tail -15 "$WORK/check-baseurl.log"; }
 has check-baseurl.log '== llms: ok' "a page with draft: true is not expected in the llms files"
@@ -586,7 +589,7 @@ cp "$ROOT/tests/fixture-design/prototype/app.html" "$REPO/prototype/app.html"
 cp "$ROOT/tests/fixture-design/docs/design/screens/sign-in.md" "$ROOT/tests/fixture-design/fixed/docs/design/screens/plants.md" "$ROOT/tests/fixture-design/fixed/docs/design/screens/plants-copy.md" "$REPO/docs/design/screens/"
 for i in sign-in plants; do printf '\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\1\0\0\0\1\x08\x06\0\0\0\x1f\x15\xc4\x89\0\0\0\rIDATx\x9cc\xf8\x0f\0\0\x01\x01\0\x05\x18\xd8N\0\0\0\0IEND\xaeB`\x82' > "$REPO/docs/design/screens/img/$i.png"; done
 setcfg profiles '["backend",{"name":"design","pages":["design/**"],"requirements":["product/prd.md"],"prototype":["prototype/app.html"]}]'
-setcfg review '{"codex":"off"}'
+setcfg review '{"codex":"off","claude":"off"}'
 mkdir -p "$REPO/$VI/design/screens"; mkdir -p "$REPO/docs/project"
 printf -- '---\ntitle: Decisions\nstatus: draft\nupdated: 2026-11-15\nowner: team\n---\n\n## Mobile PRD, 7. To confirm {#prd-mobile-app-7-to-confirm}\n\n| # | Point |\n|---|---|\n| 17 | Upload limit |\n| 18 | Retries |\n' > "$REPO/docs/project/decisions.md"
 printf -- '---\ntitle: Uses\nstatus: draft\nupdated: 2026-11-15\nowner: team\n---\n\nSee [point 17](decisions.md#prd-mobile-app-7-to-confirm-17).\n' > "$REPO/docs/project/uses.md"
@@ -690,10 +693,10 @@ expect 0 "a major finding can be answered after the review closed" RV respond "$
 has review.log "$MJ recorded as fixed in" "the answer says where it was recorded"
 has review.log 'the review closed earlier; its result stays' "the answer says the closed result does not change"
 grep -A12 -F "### $MJ" "$R12" | grep -q "^Response: fixed" && ok "the report shows the late answer" || bad "the report shows the late answer"
-setcfg review '{"codex":"off"}'
+setcfg review '{"codex":"off","claude":"off"}'
 
 echo "13. llms counts, sidebar keys, build causes, folder links"
-setcfg review '{"codex":"off"}'; G checkout -q HEAD -- docs/reference/config.md docs/reference/errors.md
+setcfg review '{"codex":"off","claude":"off"}'; G checkout -q HEAD -- docs/reference/config.md docs/reference/errors.md
 mkdir -p "$REPO/docs/services/a/tests" "$REPO/docs/services/b/tests" "$REPO/$VI/services/a/tests" "$REPO/$VI/services/b/tests"
 printf -- '---\ntitle: Finding - [WITHDRAWN] old idea\nstatus: draft\nupdated: 2026-11-15\nowner: team\n---\n\nSource: `docs/x.md`.\n' > "$REPO/docs/services/a/tests/finding.md"
 printf -- '---\ntitle: B tests\nstatus: draft\nupdated: 2026-11-15\nowner: team\n---\n\nText.\n' > "$REPO/docs/services/b/tests/b.md"
@@ -935,7 +938,7 @@ node "$PLUGIN/scripts/check.mjs" --repo "$REPO" --no-build > "$WORK/check-17.log
 [ $code -eq 1 ] && ok "a missing translation still fails the check" || bad "a missing translation still fails the check (exit $code)"
 has check-17.log '[translation-missing]' "and is reported"
 hasnt check-17.log 'not run, the checks above have to pass first' "a translation problem does not hold back the review of the originals"
-rm -rf "$REPO/docs/ops"; setcfg review '{"codex":"off"}'
+rm -rf "$REPO/docs/ops"; setcfg review '{"codex":"off","claude":"off"}'
 
 echo "18. untranslated pages and labels, Portal Home header"
 cp "$REPO/astra-docs.config.json" "$WORK/config.before-18"
@@ -990,7 +993,7 @@ printf '\n## Known problems {#known-problems}\n\n| # | Finding | Ticket |\n|---|
 RV respond "$DID" deferred --ticket IN-417 --by "the owner" --reason "the lead fixes it with the worker" > "$WORK/review-19c.log" 2>&1 && ok "a blocker can be deferred in round 1" || { bad "a blocker can be deferred in round 1"; cat "$WORK/review-19c.log"; }
 RV gate > "$WORK/review-19d.log" 2>&1 && has review-19d.log 'passed with 1 blocker(s) deferred to tickets (IN-417)' "the review closes and says what was deferred" || { bad "the review closes with the deferral"; cat "$WORK/review-19d.log"; }
 grep -q 'Response: deferred to IN-417, decided by the owner' "$REPO"/astra-docs/reviews/*.md && ok "the report records the ticket and who decided" || bad "the report records the ticket and who decided"
-G checkout -q HEAD -- docs/index.md; rm -rf "$REPO/docs/ops" "$REPO/$VI/ops"; setcfg review '{"codex":"off"}'
+G checkout -q HEAD -- docs/index.md; rm -rf "$REPO/docs/ops" "$REPO/$VI/ops"; setcfg review '{"codex":"off","claude":"off"}'
 
 echo "20. a deferred point raised again keeps its answer; a fixed table row whose label stays"
 setcfg review '{"codex":"optional","maxRounds":3}'; closeall
@@ -1011,7 +1014,7 @@ RV respond "$A" deferred --ticket IN-420 --by "the owner" --reason "later" > /de
 RV auto > "$WORK/review-20c.log" 2>&1; code=$?
 [ $code -eq 0 ] && has review-20c.log 'passed with 1 blocker(s) deferred to tickets (IN-420)' "a deferred point raised again under a new id keeps its answer and counts once" || { bad "a deferred point raised again keeps its answer (exit $code)"; cat "$WORK/review-20c.log"; }
 grep -q "raised again; keeps the answer of $A" "$REPO"/astra-docs/reviews/*.md && ok "the report says which answer it kept" || bad "the report says which answer it kept"
-G checkout -q HEAD -- docs/index.md; rm -rf "$REPO/docs/ops" "$REPO/$VI/ops"; setcfg review '{"codex":"off"}'
+G checkout -q HEAD -- docs/index.md; rm -rf "$REPO/docs/ops" "$REPO/$VI/ops"; setcfg review '{"codex":"off","claude":"off"}'
 
 echo "21. a term map: terms used with no link to their definition, targets that do not exist"
 mkdir -p "$REPO/$VI/guides"
@@ -1201,7 +1204,7 @@ closeall
 setcfg review '{"codex":"optional","timeoutMinutes":"long"}'
 RV gate > "$WORK/review-23f.log" 2>&1; code=$?
 [ $code -eq 2 ] && has review-23f.log 'timeoutMinutes must be' "a timeout that is not a number is refused" || { bad "a timeout that is not a number is refused (exit $code)"; cat "$WORK/review-23f.log"; }
-closeall; setcfg review '{"codex":"off"}'
+closeall; setcfg review '{"codex":"off","claude":"off"}'
 
 echo "24. Portal Home in sections: general, and one per system with the full set of kinds"
 cp "$REPO/astra-docs.config.json" "$WORK/config.before-24"
@@ -1302,6 +1305,92 @@ node "$PLUGIN/scripts/portal.mjs" --repo "$REPO" > "$WORK/portal-25b.log" 2>&1; 
 has portal-25b.log 'part "a" has version ""; use a text such as "1.2"' "an empty version is reported"
 has portal-25b.log 'part "b" has version {"x":1}; use a text such as "1.2"' "a version that is not text is reported"
 cp "$WORK/config.before-25" "$REPO/astra-docs.config.json"
+
+echo "26. The Claude reviewer: the default when Codex is not turned on"
+cp "$REPO/astra-docs.config.json" "$WORK/config.before-26"
+ccalls() { cat "$FAKE_CLAUDE_CALLS" 2>/dev/null || echo 0; }
+lastrec() { ls -t "$REPO"/astra-docs/reviews/*.md | head -1; }
+cat > "$WORK/claude-out.json" <<'JSON'
+{"summary":"fake","pages_reviewed":["docs/index.md"],"findings":[
+ {"page":"docs/index.md","quote":"cancels and refunds customer orders","kind":"not-in-code","severity":"minor","problem":"Cancel is not in the code.","evidence":"internal/orders"}]}
+JSON
+export FAKE_CLAUDE_OUT="$WORK/claude-out.json"
+closeall; setcfg review '{"claudeModel":"fable","claudeEffort":"high"}'
+n=$(ccalls); nc=$(calls)
+RV run --pages index.md > "$WORK/review-26a.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "with codex off by default, Claude reviews (exit 0, one minor finding)" || { bad "with codex off by default, Claude reviews (exit $code)"; cat "$WORK/review-26a.log"; }
+[ "$(ccalls)" = "$((n + 1))" ] && ok "one Claude call" || bad "one Claude call (got $(( $(ccalls) - n )))"
+[ "$(calls)" = "$nc" ] && ok "and no Codex call" || bad "and no Codex call"
+args=$(cat "$FAKE_CLAUDE_CALLS.args")
+case "$args" in *"-p --model fable --tools Read,Glob,Grep --setting-sources  --strict-mcp-config --disable-slash-commands --no-session-persistence --output-format stream-json --verbose --json-schema"*) ok "claude runs headless with read-only tools and no user or repo settings" ;; *) bad "claude runs headless with read-only tools (got: $args)" ;; esac
+case "$args" in *"--effort high"*) ok "review.claudeEffort is passed as --effort" ;; *) bad "review.claudeEffort is passed as --effort" ;; esac
+[ "$(cat "$FAKE_CLAUDE_CALLS.cwd")" = "$(cd "$REPO" && pwd -P)" ] || [ "$(cat "$FAKE_CLAUDE_CALLS.cwd")" = "$REPO" ] && ok "claude runs in the repository" || bad "claude runs in the repository (got $(cat "$FAKE_CLAUDE_CALLS.cwd"))"
+grep -qF 'docs/index.md' "$FAKE_CLAUDE_CALLS.prompt" && ok "the prompt names the page" || bad "the prompt names the page"
+has review-26a.log 'Calling Claude on 1 page(s), round 1 (model fable, effort high)' "the run log names the reviewer, model and effort"
+grep -q '"id": "CL-' "$(ls -t "$REPO"/astra-docs/reviews/*.json | head -1)" && ok "Claude findings have CL- ids" || bad "Claude findings have CL- ids"
+grep -qF '| claude | 1 | claude-fable-fake, high |' "$(lastrec)" && ok "the record names the reviewer and the model that ran" || { bad "the record names the reviewer and the model that ran"; tail -3 "$(lastrec)"; }
+grep -qF '| 6010 / 300 | 0.25 |' "$(lastrec)" && ok "the record counts cached input and the cost" || { bad "the record counts cached input and the cost"; tail -2 "$(lastrec)"; }
+grep -qF '# Claude review' "$(lastrec)" && ok "the record is titled Claude review" || bad "the record is titled Claude review"
+grep -qF '"firstTurnInput": 4002' "$(ls -t "$REPO"/astra-docs/reviews/*.json | head -1)" && ok "the context of the first turn is recorded per call" || bad "the context of the first turn is recorded per call"
+closeall; setcfg review '{}'
+RV run --pages index.md > "$WORK/review-26b.log" 2>&1
+args=$(cat "$FAKE_CLAUDE_CALLS.args")
+case "$args" in *"--model sonnet "*) ok "the default Claude model is sonnet" ;; *) bad "the default Claude model is sonnet (got: $args)" ;; esac
+case "$args" in *"--effort"*) bad "no effort is passed by default" ;; *) ok "no effort is passed by default" ;; esac
+closeall; setcfg review '{"codex":"optional"}'; n=$(ccalls)
+printf '{"summary":"clean","pages_reviewed":["docs/index.md"],"findings":[]}\n' > "$WORK/codex-out.json.$(( $(calls) + 1 ))"
+RV run --pages index.md > "$WORK/review-26c.log" 2>&1
+[ "$(ccalls)" = "$n" ] && has review-26c.log 'Calling Codex' "with review.codex on, Codex reviews instead of Claude" || bad "with review.codex on, Codex reviews instead of Claude"
+closeall; setcfg review '{"claude":"required"}'
+ASTRALER_DOC_CLAUDE=/nonexistent/claude expect 2 "claude required and missing: exit 2" RV run --pages index.md; has review.log 'the claude CLI was not found' "says the claude CLI is missing"
+setcfg review '{}'
+ASTRALER_DOC_CLAUDE=/nonexistent/claude expect 0 "claude optional and missing: exit 0" RV auto
+closeall; n=$(ccalls)
+FAKE_CLAUDE_FAIL="$((n + 1))" RV run --pages index.md > "$WORK/review-26d.log" 2>&1; code=$?
+[ $code -eq 0 ] && has review-26d.log 'trying once more' "a failed Claude call is tried once more" || { bad "a failed Claude call is tried once more (exit $code)"; cat "$WORK/review-26d.log"; }
+closeall; n=$(ccalls)
+FAKE_CLAUDE_FAIL="$((n + 1)) $((n + 2))" RV run --pages index.md > "$WORK/review-26e.log" 2>&1; code=$?
+[ $code -eq 2 ] && has review-26e.log 'Claude did not finish (error_during_execution: API Error: overloaded)' "a Claude call that fails twice stops the review and says why" || { bad "a Claude call that fails twice stops the review (exit $code)"; cat "$WORK/review-26e.log"; }
+closeall; setcfg review '{"claudeModel":"gpt-6-astra"}'
+expect 2 "a Codex model name for Claude is refused" RV gate; has review.log 'is not a Claude model' "and says which key is the Codex model"
+setcfg review '{"claudeEffort":"minimal"}'
+expect 2 "an effort Claude does not have is refused" RV gate; has review.log 'review.claudeEffort must be one of low, medium, high, xhigh, max' "and lists the efforts"
+setcfg review '{"claude":"sometimes"}'
+expect 2 "an unknown review.claude is refused" RV gate; has review.log 'review.claude must be "off", "optional" or "required"' "and lists the values"
+setcfg review '{"codex":"off","claude":"off"}'
+expect 2 "run with both reviewers off says so" RV run --pages index.md; has review.log 'review.claude and review.codex are both "off"' "and names both keys"
+unset FAKE_CLAUDE_OUT
+cp "$WORK/config.before-26" "$REPO/astra-docs.config.json"
+
+echo "27. A page reviewed before goes with its changes; findings carry a confidence"
+cp "$REPO/astra-docs.config.json" "$WORK/config.before-27"
+closeall; setcfg review '{}'
+RV run --pages index.md > "$WORK/review-27a.log" 2>&1 || { bad "a first review of index.md closes"; cat "$WORK/review-27a.log"; }
+printf '\nThe service also exports invoices.\n' >> "$REPO/docs/index.md"
+mkdir -p "$REPO/docs/guides"; printf -- '---\ntitle: Brand new\n---\n\nA page nobody reviewed.\n' > "$REPO/docs/guides/brand-new.md"
+RV auto > "$WORK/review-27b.log" 2>&1
+grep -A2 '^- docs/index.md$' "$FAKE_CLAUDE_CALLS.prompt" | grep -q 'scope: changes' && ok "a page reviewed before is sent with scope: changes" || { bad "a page reviewed before is sent with scope: changes"; grep -A2 'docs/index.md' "$FAKE_CLAUDE_CALLS.prompt" | head; }
+grep -q '^## Changes since HEAD' "$FAKE_CLAUDE_CALLS.prompt" && grep -qF '+The service also exports invoices.' "$FAKE_CLAUDE_CALLS.prompt" && ok "its diff since review.base is in the prompt" || bad "its diff since review.base is in the prompt"
+grep -A2 '^- docs/guides/brand-new.md$' "$FAKE_CLAUDE_CALLS.prompt" | grep -q 'scope: page' && ok "a page never reviewed is sent in full" || { bad "a page never reviewed is sent in full"; cat "$WORK/review-27b.log"; }
+has review-27b.log 'Claude only, no cross-vendor pass' "the result says no second vendor looked"
+closeall; setcfg review '{"scope":"pages"}'
+printf '\nAnd credit notes.\n' >> "$REPO/docs/index.md"
+RV auto > "$WORK/review-27c.log" 2>&1
+grep -A2 '^- docs/index.md$' "$FAKE_CLAUDE_CALLS.prompt" | grep -q 'scope: page' && ! grep -q '^## Changes since' "$FAKE_CLAUDE_CALLS.prompt" && ok "review.scope pages sends every page in full" || bad "review.scope pages sends every page in full"
+G checkout -q HEAD -- docs/index.md; rm -f "$REPO/docs/guides/brand-new.md"
+cat > "$WORK/claude-out-27.json" <<'JSON'
+{"summary":"fake","pages_reviewed":["docs/index.md"],"checked":"index.md: the role table matches the pages","findings":[
+ {"page":"docs/index.md","quote":"cancels and refunds customer orders","kind":"not-in-code","severity":"minor","problem":"p","evidence":"e","confidence":0.7}]}
+JSON
+closeall; setcfg review '{}'
+FAKE_CLAUDE_OUT="$WORK/claude-out-27.json" RV run --pages index.md > "$WORK/review-27d.log" 2>&1
+grep -qF '(minor, not-in-code, round 1, confidence 0.7)' "$(lastrec)" && ok "a finding's confidence is in the record" || bad "a finding's confidence is in the record"
+grep -qF '"checked": "index.md: the role table matches the pages"' "$(ls -t "$REPO"/astra-docs/reviews/*.json | head -1)" && ok "what the reviewer checked and found right is kept" || bad "what the reviewer checked and found right is kept"
+grep -qF '"confidence"' "$PLUGIN/scripts/review-schema.json" && grep -qF '"checked"' "$PLUGIN/scripts/review-schema.json" && ok "the schema asks for confidence and checked" || bad "the schema asks for confidence and checked"
+setcfg review '{"scope":"some"}'
+expect 2 "an unknown review.scope is refused" RV gate; has review.log 'review.scope must be "changes" or "pages"' "and lists the values"
+closeall
+cp "$WORK/config.before-27" "$REPO/astra-docs.config.json"
 
 echo
 [ $fail -eq 0 ] && echo "ALL PASS (logs in $WORK)" || echo "FAILED (logs in $WORK)"

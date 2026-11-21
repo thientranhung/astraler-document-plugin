@@ -50,7 +50,7 @@ Sets up a Docusaurus 3 site that reads the repository's existing docs folder in 
    node "${CLAUDE_PLUGIN_ROOT}/scripts/check.mjs" --no-review
    ```
 
-   `--no-review` keeps this first run from sending pages to Codex; the review belongs to doc-check, after the user has been told it uses their ChatGPT quota. Fix the mechanical problems yourself: missing frontmatter keys, bare `<tags>` (wrap them in a code span), duplicate headings (pin `{#id}`). List the rest for the user: dead links, links into excluded parts. For a link into an excluded part that should stay, add its path prefix to `allowExcludedLinkPrefixes` in the config.
+   `--no-review` keeps this first run from sending pages to the reviewer; the review belongs to doc-check, after the user has been told it uses their Claude account (or their ChatGPT quota, with Codex). Fix the mechanical problems yourself: missing frontmatter keys, bare `<tags>` (wrap them in a code span), duplicate headings (pin `{#id}`). List the rest for the user: dead links, links into excluded parts. For a link into an excluded part that should stay, add its path prefix to `allowExcludedLinkPrefixes` in the config.
 
 6. Start the dev server and confirm the routing. With portless installed, run `portless` in the site directory, then compare the port in `portless list` with the port Docusaurus prints. They must be equal; a mismatch shows up only as a 502. Without portless, run `npm run dev` there.
 
@@ -68,9 +68,9 @@ On a repo that has pages in one language only, init sets `i18n.missing` to `warn
 
 When the existing pages are Vietnamese (`--i18n-source vi`), say this plainly before going on: the site builds only pages that have an English file, so until a page is translated it is missing from both languages and links to it fail the check. `warn` does not change that. The site is usable once the pages people link to have English files.
 
-## The Codex review is on by default
+## The review is on by default
 
-`review.codex` is `optional` after init. From then on doc-check sends changed pages to the `codex` CLI whenever it is installed and logged in on the machine, which uses that account's ChatGPT quota; on a machine without it the check warns and skips the review. Tell the user this when you report, with the way to turn it off for the repo: set `"review": { "codex": "off" }` in `astra-docs.config.json`.
+After init, doc-check has a separate Claude session (`claude -p` with read-only tools, model `review.claudeModel`, default `sonnet`) review changed pages, on the Claude account of whoever runs the check. Codex is used only when the repo turns it on with `"review": { "codex": "optional" }`. Tell the user this when you report, with the way to turn the review off for the repo: set `"review": { "claude": "off" }` in `astra-docs.config.json`.
 
 ## Optional: drift checks
 

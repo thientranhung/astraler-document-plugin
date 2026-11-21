@@ -195,9 +195,14 @@ if (!opt['no-install']) {
   execFileSync('npm', ['install', '--no-audit', '--no-fund', '--loglevel=error'], { cwd: siteDir, stdio: 'inherit' });
 }
 if (!opt.update) {
-console.log(`note    the Codex review is on (review.codex: "${cfg.review?.codex ?? DEFAULTS.review.codex}"): doc-check sends changed pages to the codex CLI when it is installed and logged in, on that account's ChatGPT quota. Set review.codex to "off" in ${CONFIG_NAME} to turn it off for this repo.`);
+{
+  const rv = { ...DEFAULTS.review, ...(cfg.review || {}) };
+  if (rv.codex !== 'off') console.log(`note    the Codex review is on (review.codex: "${rv.codex}"): doc-check sends changed pages to the codex CLI when it is installed and logged in, on that account's ChatGPT quota. Set review.codex to "off" in ${CONFIG_NAME} to have Claude review instead.`);
+  else if (rv.claude !== 'off') console.log(`note    the review is on (review.claude: "${rv.claude}", model ${rv.claudeModel || 'sonnet'}): doc-check has a separate Claude session (claude -p, read-only tools) review changed pages, on the Claude account of whoever runs it. Set review.claude to "off" in ${CONFIG_NAME} to turn it off, or review.codex to "optional" to use Codex.`);
+  else console.log(`note    the review is off (review.claude and review.codex are "off"): no second reader checks pages against the code.`);
+}
 console.log(`note    the site is bilingual: English pages in ${cfg.source}/, Vietnamese pages in ${path.relative(repo, viDir)}/. The original language is "${cfg.i18n?.source ?? DEFAULTS.i18n.source}" (i18n.source).${(cfg.i18n?.missing ?? DEFAULTS.i18n.missing) === 'warn' ? ' Pages without a translation only warn for now (i18n.missing: "warn"); set it to "error" once the set is translated.' : ''}`);
-console.log(`note    new or changed pages are judged against "${cfg.i18n?.base ?? DEFAULTS.i18n.base}" (i18n.base) for the translation rule; the Codex review compares with "${cfg.review?.base ?? DEFAULTS.review.base}" (review.base).`);
+console.log(`note    new or changed pages are judged against "${cfg.i18n?.base ?? DEFAULTS.i18n.base}" (i18n.base) for the translation rule; the review compares with "${cfg.review?.base ?? DEFAULTS.review.base}" (review.base).`);
 for (const e of (cfg.profiles || []).filter((x) => typeof x === 'object')) {
   for (const k of profileMeta(e.name).required || []) {
     if (!Array.isArray(e[k]) || !e[k].length) console.log(`note    profile "${e.name}" needs "${k}" in ${CONFIG_NAME}: ${k === 'requirements' ? 'the paths of the requirement documents' : 'a list of paths'}, from the repo root. doc-check reports config-profile until it is set.`);

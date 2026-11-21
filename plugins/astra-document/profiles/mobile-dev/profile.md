@@ -56,4 +56,4 @@ Settings on the `mobile-dev` entry of `profiles`, all optional: `pages` (globs u
 
 ## Review against {#review}
 
-The Codex review checks these pages against the code and, for the ids they cite, the requirement documents. doc-check runs the mobile-dev rules: requirement ids exist (`mobile-dev-requirement-unknown`), a dev spec names its platform (`mobile-spec-platform`), cites a requirement when requirement documents are configured (`mobile-spec-requirement`), and is the only spec for its feature and platform (`mobile-spec-duplicate`).
+The review checks these pages against the code and, for the ids they cite, the requirement documents. doc-check runs the mobile-dev rules: requirement ids exist (`mobile-dev-requirement-unknown`), a dev spec names its platform (`mobile-spec-platform`), cites a requirement when requirement documents are configured (`mobile-spec-requirement`), and is the only spec for its feature and platform (`mobile-spec-duplicate`).

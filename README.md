@@ -1,6 +1,6 @@
 # astra-document
 
-A Claude Code plugin for documenting a project for the people who read it: backend developers, designers, and more roles to come. It writes Diátaxis pages from the project's sources of truth (the code for a backend, the requirement documents and prototype for design), builds a Docusaurus 3 site in place from the repository's docs folder, and checks its own work with a harness: build, links, anchors, drift between docs and code, and a review of changed pages by a second model (OpenAI Codex).
+A Claude Code plugin for documenting a project for the people who read it: backend developers, designers, and more roles to come. It writes Diátaxis pages from the project's sources of truth (the code for a backend, the requirement documents and prototype for design), builds a Docusaurus 3 site in place from the repository's docs folder, and checks its own work with a harness: build, links, anchors, drift between docs and code, and a review of changed pages by a separate reviewer (a Claude session the harness starts, or OpenAI Codex when a repo turns it on).
 
 Profiles shipped: `backend`, `design`, `mobile-dev` and `product`. UA and a Confluence channel are planned; see the changelog.
 
@@ -29,14 +29,14 @@ The plugin is the folder `plugins/astra-document/` (skills, agents, scripts, pro
 |---|---|
 | `/astra-document:doc-init` | Reads the repo's rules, writes `astra-docs.config.json`, and scaffolds the site next to the existing docs folder. Pages stay where they are. |
 | `/astra-document:doc-write <page or area>` | Takes stock of the code, plans the page set, and has the `doc-writer` agent write one page at a time from fixed page shapes. |
-| `/astra-document:doc-check` | Lints the Markdown, builds the site, checks every link and anchor in the built HTML, runs drift checks when they are on, and ends with the Codex review of changed pages. Exit code 0 means clean. |
+| `/astra-document:doc-check` | Lints the Markdown, builds the site, checks every link and anchor in the built HTML, runs drift checks when they are on, and ends with the review of changed pages by a separate reviewer. Exit code 0 means clean. |
 
 Three more:
 
 | Command | What it does |
 |---|---|
 | `/astra-document:doc-drift` | Compares routes, environment variables and tables in the code with what the docs list. Off until configured. |
-| `/astra-document:doc-review` | Sends changed pages to the Codex CLI, which checks them against the code without seeing the writer's notes. Each finding is then fixed, rejected with evidence, or escalated to a person. |
+| `/astra-document:doc-review` | Sends changed pages to a separate reviewer (a Claude session the script starts, or the Codex CLI when the repo turns it on), which checks them against the code without seeing the writer's notes. Each finding is then fixed, rejected with evidence, or escalated to a person. |
 | `/astra-document:doc-reader-test` | Sends `doc-reader` agents through the docs, each as one role with one goal and no access to the code, and collects where they got stuck. |
 
 The scripts also run without Claude, from anywhere inside the target repo (`<plugin>` is the installed plugin folder, `plugins/astra-document` in this repo):
@@ -44,7 +44,7 @@ The scripts also run without Claude, from anywhere inside the target repo (`<plu
 ```bash
 node <plugin>/scripts/check.mjs     # the whole harness
 node <plugin>/scripts/drift.mjs     # drift only
-node <plugin>/scripts/review.mjs    # Codex review only
+node <plugin>/scripts/review.mjs    # the review only
 ```
 
 ## What the site has
@@ -85,7 +85,7 @@ One file at the root of the target repo, `astra-docs.config.json`:
 | `profiles` | `["backend"]` | Role profiles the docs are written for, from the plugin's `profiles/` folder. Each names the page set, reading paths, sources of truth and test readers for one kind of reader. doc-init takes `--profiles`; doc-check fails on a name that does not exist |
 | `portlessName` | `<repo>-docs` | Dev URL is `https://<name>.localhost` |
 | `drift` | off | `enabled`, `ignoreFile`, `checks`; see `skills/doc-drift/SKILL.md` |
-| `review` | `codex: optional`, `maxRounds: 3` | Cross-check by Codex, on by default: `codex` is `required`, `optional` or `off`; also `maxRounds`, `base`, `model`, `effort` (Codex reasoning effort, e.g. `medium`; empty: the one in `~/.codex/config.toml`), `timeoutMinutes` (`0` or `null`: no limit), `pagesPerCall` (default 8: a larger set goes to Codex in parts, each tried once more if it fails). See `skills/doc-review/SKILL.md` |
+| `review` | `claude: optional`, `claudeModel: sonnet`, `codex: off`, `maxRounds: 3` | Cross-check by a separate reviewer, on by default. Claude reviews unless `codex` is `optional` or `required`: `claude` is `required`, `optional` or `off` (with `codex` also `off`, no review), `claudeModel` (`sonnet`, `opus`, `fable`, `haiku` or a `claude-*` id), `claudeEffort` (`low` to `max`; empty: the model's default). For Codex: `model`, `effort` (Codex reasoning effort, e.g. `medium`; empty: the one in `~/.codex/config.toml`). Both: `scope` (`changes`, default: a page reviewed before goes with its diff since `base`; `pages`: every page in full), `maxRounds`, `base`, `timeoutMinutes` (`0` or `null`: no limit), `pagesPerCall` (default 8: a larger set goes to the reviewer in parts, each tried once more if it fails). See `skills/doc-review/SKILL.md` |
 | `knowledge` | `null` | Reserved, unused. The company standard is read from the `astraler-knowledge` MCP server directly |
 
 The target repo's `CLAUDE.md` and `AGENTS.md` are read first by every skill, and their rules win.
@@ -100,7 +100,7 @@ A profile entry in the config is a name, or an object that says which pages belo
 "profiles": ["backend", { "name": "design", "pages": ["design/**"], "requirements": ["product/prd.md"], "prototype": ["prototype/app.html"] }]
 ```
 
-A page belongs to the first profile whose `pages` match it, else to the first profile without `pages`. The Codex review is told each page's sources: the code for a backend page, the requirement documents and prototype for a design page.
+A page belongs to the first profile whose `pages` match it, else to the first profile without `pages`. The review is told each page's sources: the code for a backend page, the requirement documents and prototype for a design page.
 
 With `design` on, doc-check also runs the design rules (`scripts/design.mjs`): every requirement id on a design page exists in the requirement documents (`design-requirement-unknown`), a screen page (`screen: <code>` in its frontmatter) cites at least one (`design-screen-requirement`), screen codes are unique (`design-screen-duplicate`), every image has a date in its alt text (`design-image-undated`), and the set has a `{#may-change}` section and a `{#names}` table (`design-set-section`).
 
@@ -187,7 +187,7 @@ While English is the original, a Vietnamese page that has no translation yet is 
 
 While pages are missing a translation, doc-check prints the coverage per sidebar group (`guides 3/20, reference 10/40`) and lists the pages linked from the "Read by role" section of the home page (the whole home page when it has none) that are not translated yet, so the reading paths can be translated first. `node <plugin>/scripts/i18n.mjs coverage [--pages <globs>] [--json]` lists every page that needs a translation (`missing` or `stale`), reading-path pages first; doc-write uses it to translate a folder in one batch.
 
-A repo that is still being translated sets `i18n.missing` to `warn`. A missing translation is then a warning for a page that is unchanged against `i18n.base` in git (the repo's main branch, chosen by doc-init, so a page stays new after it is committed on a working branch), and still an error for a page that is new or was just edited (untracked files count as new). Outside a git repository every missing translation is a warning, and the check says it could not tell new pages from old. In this mode the last line of doc-check ends with `translations: N/M pages`, and the Codex review still runs. Every other rule keeps failing for pages that are translated.
+A repo that is still being translated sets `i18n.missing` to `warn`. A missing translation is then a warning for a page that is unchanged against `i18n.base` in git (the repo's main branch, chosen by doc-init, so a page stays new after it is committed on a working branch), and still an error for a page that is new or was just edited (untracked files count as new). Outside a git repository every missing translation is a warning, and the check says it could not tell new pages from old. In this mode the last line of doc-check ends with `translations: N/M pages`, and the review still runs. Every other rule keeps failing for pages that are translated.
 
 With English as the original, the Vietnamese site shows a page's English text until it is translated, and links to it from translated pages keep working. With Vietnamese as the original this does not hold: Docusaurus builds only pages that exist in English, so a Vietnamese page without an English file is not published in either language, and links to it break. The warning for such a page lists every link that points at it.
 
@@ -220,11 +220,11 @@ Each build writes, per language, the files proposed at llmstxt.org:
 
 The footer and the Copy page menu link to both. If the site sits behind a password, an outside AI tool cannot fetch these files itself: download the file and hand it to the tool.
 
-## The Codex review
+## The review
 
-Lint, build, link and drift checks cannot tell whether a sentence is true. For that, doc-check ends by handing the changed pages to the `codex` CLI in a read-only sandbox. Codex gets the page list and the repository, and returns findings that each quote the page and cite the code. The script drops any finding whose quote is not on the page. The writer then answers each blocker: fix it, reject it with evidence, or, after Codex has raised it twice, escalate it to the open-points page for a person. Records are kept in `<siteDir>/reviews/`.
+Lint, build, link and drift checks cannot tell whether a sentence is true. For that, doc-check ends by handing the changed pages to a separate reviewer. By default that is a Claude session `review.mjs` starts on its own: `claude -p` in the repo with only the Read, Glob and Grep tools, without the user's or the repo's settings, hooks, MCP servers or skills, and without a saved session. The reviewer gets the page list and the repository, nothing from the session that wrote the pages, and returns findings that each quote the page and cite the code. The script drops any finding whose quote is not on the page. The writer then answers each blocker: fix it, reject it with evidence, or, after the reviewer has raised it twice, escalate it to the open-points page for a person. Records are kept in `<siteDir>/reviews/`, with the model, tokens and cost of each call, what the reviewer checked and found right, and a confidence on each finding. A page a closed review saw in an earlier form goes with its diff since `review.base`, so a small edit does not pay for a full re-read. A pass by Claude alone says so in the result ("Claude only, no cross-vendor pass"): Claude and Codex catch different mistakes, and a repo that wants both can run a Codex review as well.
 
-The review is on by default (`review.codex: optional`). On a machine where the `codex` CLI is installed and logged in, doc-check calls it without asking, and each call uses that account's ChatGPT quota. On a machine without it, the check warns, skips the review, and its last line says NOT REVIEWED. To turn the review off for one repo, set `"review": { "codex": "off" }` in that repo's `astra-docs.config.json`. Set it to `required` to make the review mandatory. To finish a check without any further Codex call, run it with `--no-codex`: it passes when every changed page was already reviewed in its current form and reports `review-pending` otherwise. A review takes at most three Codex calls (`maxRounds`). The plugin calls the CLI directly and does not depend on any Codex plugin.
+The review is on by default (`review.claude: optional`, model `sonnet`) and uses the Claude account of whoever runs the check. Set `claudeModel` to `fable` or `opus` for a stronger, dearer reviewer. A review the writer does itself, or gives to a subagent, does not count: the gate reads only the records `review.mjs` writes. Codex reviews instead only when a repo sets `review.codex` to `optional` or `required`; each Codex call uses the logged-in account's ChatGPT quota. To turn the review off for one repo, set `"review": { "claude": "off" }` (with `codex` left `off`). Set `claude` to `required` to make the review mandatory. To finish a check without any further reviewer call, run it with `--no-codex`: it passes when every changed page was already reviewed in its current form and reports `review-pending` otherwise. A review takes at most three reviewer calls (`maxRounds`).
 
 ## License
 
@@ -236,7 +236,7 @@ There is no LICENSE file on purpose: the plugin is for internal use. `claude plu
 tests/run.sh
 ```
 
-Copies `tests/fixture` (a small Go service with deliberately broken docs) to a temp directory, runs init, check and drift, and asserts that each planted mistake is reported and that the corrected docs in `tests/fixture-fixed` pass. Nothing is installed inside the plugin, and every Codex call in the suite goes to `tests/fake-codex.sh`, so it spends no quota. `tests/codex-live.sh` runs the review against the real CLI; `tests/codex-live-sample/` holds the record of one such run. Screenshots of the built fixture site are in `tests/screens/`.
+Copies `tests/fixture` (a small Go service with deliberately broken docs) to a temp directory, runs init, check and drift, and asserts that each planted mistake is reported and that the corrected docs in `tests/fixture-fixed` pass. Nothing is installed inside the plugin, and every reviewer call in the suite goes to `tests/fake-claude.sh` or `tests/fake-codex.sh`, so it spends no quota. `tests/codex-live.sh` runs the review against the real CLI; `tests/codex-live-sample/` holds the record of one such run. Screenshots of the built fixture site are in `tests/screens/`.
 
 ## Limits
 
@@ -246,12 +246,12 @@ Copies `tests/fixture` (a small Go service with deliberately broken docs) to a t
 - A page without an English file is not published at all, in either language. For a repo whose original language is Vietnamese, the transition mode (`i18n.missing: warn`) therefore helps little until the English files exist.
 - A translated page linking to an untranslated one gets a URL worked out from the file path or its `slug`; a `slug` written as a relative path gives a wrong URL, which doc-check reports as `broken-link`.
 - The translation hash reads single-line frontmatter values; a `description` spread over several lines is only partly covered.
-- `i18n.mjs stamp` records that a translation matches its original. It cannot tell whether the translation was really updated, and translations are not sent to the Codex review.
+- `i18n.mjs stamp` records that a translation matches its original. It cannot tell whether the translation was really updated, and translations are not sent to the review.
 - Sidebar folder labels are not translated by the plugin; give folders a `_category_.json`, then run `npm run write-translations -- --locale vi` in the site directory and fill in `i18n/vi/docusaurus-plugin-content-docs/current.json`.
 - With a `baseUrl` other than `/`, search does not work in the local preview (`npm run serve`): Docusaurus' preview server redirects the request for the search index. A real host serves it correctly; preview search with `baseUrl` set to `/`.
 - When Vietnamese is the original, drift checks still read the docs folder (the English pages).
 - `llms.txt` group names are the sidebar labels, so they are folder names unless a folder has a `_category_.json`; the description line is left out when `tagline` is empty.
 - No OpenAPI page generation and no deploy step.
-- The Codex review is told to ignore earlier review records, but the read-only sandbox does not hide them.
-- The review gate guards the process and cannot stop a writer that sets out to cheat: the writer can still edit the review records in `<siteDir>/reviews/` or point the script at another `codex` binary.
+- The reviewer is told to ignore earlier review records, but its read-only tools do not hide them.
+- The review gate guards the process and cannot stop a writer that sets out to cheat: the writer can still edit the review records in `<siteDir>/reviews/` or point the script at another `claude` or `codex` binary.
 - The harness lives in the plugin, so CI without the plugin needs a checkout of this repository.

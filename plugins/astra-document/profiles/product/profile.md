@@ -54,4 +54,4 @@ Settings on the `product` entry of `profiles`: `pages` (globs under the docs fol
 
 ## Review against {#review}
 
-The Codex review checks these pages against the requirement documents and the decision log, not against code. doc-check runs the product rules: every requirement id exists in the requirement documents (`product-requirement-unknown`) and is defined on one page only (`product-requirement-duplicate`).
+The review checks these pages against the requirement documents and the decision log, not against code. doc-check runs the product rules: every requirement id exists in the requirement documents (`product-requirement-unknown`) and is defined on one page only (`product-requirement-duplicate`).

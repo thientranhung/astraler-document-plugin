@@ -53,4 +53,4 @@ Settings on the `design` entry of `profiles`: `pages` (globs under the docs fold
 
 ## Review against {#review}
 
-The Codex review checks design pages against the requirement documents and the prototype named in the settings, not against code. doc-check runs the design rules: requirement ids exist (`design-requirement-unknown`), a screen page cites one (`design-screen-requirement`), screen codes are unique (`design-screen-duplicate`), every image is dated (`design-image-undated`), and the set has the may-change and names sections (`design-set-section`).
+The review checks design pages against the requirement documents and the prototype named in the settings, not against code. doc-check runs the design rules: requirement ids exist (`design-requirement-unknown`), a screen page cites one (`design-screen-requirement`), screen codes are unique (`design-screen-duplicate`), every image is dated (`design-image-undated`), and the set has the may-change and names sections (`design-set-section`).
