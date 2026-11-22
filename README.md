@@ -153,6 +153,10 @@ A project with more than one system (an app and a backend dashboard, say) groups
 
 With `sections`, every part names its `section`. In a system, `kind` is one of `docs`, `wireframe`, `catalog`, `explainer`, `tokens`, `design-system`, each at most once; the title defaults to the kind's name in each language. A part with no kind comes after the six. Sections and parts appear in the order of the config, and the Project menu is grouped the same way. Without `sections` Portal Home is one grid, as before.
 
+A system that is still being set up can hide its empty kinds: with `"placeholders": false` the section shows only the parts it declares (a part declared `not-yet` included), still in the order of the kinds and still one per kind.
+
+`"accent": "#e64a2e"` in `portal` gives Portal Home the project's colour: the section titles, the card border on hover and the keyboard focus ring. It is a hex colour (`#rgb` or `#rrggbb`); doc-check warns when it has less than 3:1 contrast on the page background, where a title becomes hard to read. Without it the page keeps its dark grey. A site made before 0.19.0 needs `doc-init --update` for the colour to show.
+
 Each card can show a version. A part's `version` (`"version": "1.2"`, shown as `v1.2`; text that does not start with a digit is shown as written) is for parts outside the docs site, such as a wireframe or a design system, whose version the plugin cannot read. A part with no `version` that links into the docs site (the docs home, or a part of kind `docs`) shows `docsVersion`. A part with neither, and a "Not yet" card, shows no version.
 
 - The docs navbar gets a Project menu: Portal Home and every part that has a page, in the reader's language. Parts not reached yet stay off the menu. With `home` set, the site name in the navbar leads to Portal Home, and a Docs item leads to the docs home. The site template overrides `src/theme/Logo` for this; a project with its own Logo override keeps it only if it stops using `doc-init --update` for that file.

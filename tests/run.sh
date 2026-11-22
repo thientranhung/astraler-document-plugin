@@ -1392,6 +1392,55 @@ expect 2 "an unknown review.scope is refused" RV gate; has review.log 'review.sc
 closeall
 cp "$WORK/config.before-27" "$REPO/astra-docs.config.json"
 
+echo "28. portal.accent colours the section titles; a system can hide its Not yet cards"
+cp "$REPO/astra-docs.config.json" "$WORK/config.before-28"
+cat > "$WORK/portal-28.json" <<'JSON'
+{ "home": "/portal/", "accent": "#e64a2e",
+  "sections": [
+    { "id": "general", "title": "General" },
+    { "id": "mobile", "title": "Mobile", "system": true },
+    { "id": "dash", "title": "Dashboard", "system": true, "placeholders": false },
+    { "id": "empty", "title": "Empty", "system": true, "placeholders": false } ],
+  "parts": [
+    { "id": "docs", "section": "general", "title": "Docs Site", "href": "/docs/", "status": "ready" },
+    { "id": "dash-tokens", "section": "dash", "kind": "tokens", "title": "Dash Tokens", "href": "/dash-tokens.html", "status": "ready" },
+    { "id": "dash-wireframe", "section": "dash", "kind": "wireframe", "title": "Dash Wireframe", "href": "/dash-wf.html", "status": "draft" },
+    { "id": "dash-ds", "section": "dash", "kind": "design-system", "title": "Dash DS", "status": "not-yet" } ] }
+JSON
+setcfg portal "$(cat "$WORK/portal-28.json")"
+node "$PLUGIN/scripts/portal.mjs" --repo "$REPO" > "$WORK/portal-28.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "a portal with an accent and placeholders false passes" || { bad "a portal with an accent and placeholders false passes (exit $code)"; cat "$WORK/portal-28.log"; }
+! grep -q 'portal-accent-contrast' "$WORK/portal-28.log" && ok "an accent with enough contrast gives no warning" || bad "an accent with enough contrast gives no warning"
+node --input-type=module -e "
+import { loadConfig } from '$PLUGIN/templates/site/src/site-config.mjs';
+import { renderPortalHome } from '$PLUGIN/templates/site/src/portal.mjs';
+console.log(renderPortalHome(loadConfig('$REPO'), 'en'));
+" > "$WORK/home-28.html" 2>&1
+has home-28.html 'h2.section{color:#e64a2e}' "the accent colours the section titles"
+has home-28.html 'a.card:hover{border-color:#e64a2e}' "and the card border on hover"
+has home-28.html 'a.card:focus-visible{outline-color:#e64a2e}' "and the focus ring"
+dash=$(awk '/<h2 class="section">Dashboard</,/<\/section>/' "$WORK/home-28.html")
+[ "$(printf '%s\n' "$dash" | grep -o '<h3>[^<]*</h3>' | tr -d '\n')" = "<h3>Dash Wireframe</h3><h3>Dash Tokens</h3><h3>Dash DS</h3>" ] && ok "placeholders false shows only declared parts, in kind order" || { bad "placeholders false shows only declared parts, in kind order"; printf '%s\n' "$dash" | grep -o '<h3>[^<]*</h3>'; }
+[ "$(awk '/<h2 class="section">Mobile</,/<\/section>/' "$WORK/home-28.html" | grep -c 'card off')" = "6" ] && ok "a system without the option still shows every kind as Not yet" || bad "a system without the option still shows every kind as Not yet"
+! grep -q '<h2 class="section">Empty</h2>' "$WORK/home-28.html" && ok "a system with no parts and placeholders false is left out" || bad "a system with no parts and placeholders false is left out"
+setcfg portal '{"accent":"#ffcc00","parts":[{"id":"a","title":"A","href":"/a.html","status":"draft"}]}'
+node "$PLUGIN/scripts/portal.mjs" --repo "$REPO" > "$WORK/portal-28b.log" 2>&1; code=$?
+[ $code -eq 0 ] && ok "a pale accent is only a warning" || bad "a pale accent is only a warning (exit $code)"
+has portal-28b.log 'portal.accent #ffcc00 has 1.41:1 contrast' "a pale accent is warned about with its ratio"
+setcfg portal '{"accent":"red","sections":[{"id":"g","title":"G","placeholders":false},{"id":"s","title":"S","system":"yes"}],"parts":[{"id":"a","section":"g","title":"A","href":"/a.html","status":"draft"}]}'
+node "$PLUGIN/scripts/portal.mjs" --repo "$REPO" > "$WORK/portal-28c.log" 2>&1; code=$?
+[ $code -eq 1 ] && ok "a wrong accent or section flag fails" || bad "a wrong accent or section flag fails (exit $code)"
+has portal-28c.log 'portal.accent is "red"; use a hex colour such as "#e64a2e"' "an accent that is not hex is reported"
+has portal-28c.log 'section "g" sets placeholders but is not a system' "placeholders outside a system is reported"
+has portal-28c.log 'section "s" has system "yes"; use true or false' "a system flag that is not true or false is reported"
+node --input-type=module -e "
+import { loadConfig } from '$PLUGIN/templates/site/src/site-config.mjs';
+import { renderPortalHome } from '$PLUGIN/templates/site/src/portal.mjs';
+console.log(renderPortalHome(loadConfig('$REPO'), 'en'));
+" > "$WORK/home-28c.html" 2>&1
+! grep -q 'color:red' "$WORK/home-28c.html" && ok "an accent that is not hex never reaches the page" || bad "an accent that is not hex never reaches the page"
+cp "$WORK/config.before-28" "$REPO/astra-docs.config.json"
+
 echo
 [ $fail -eq 0 ] && echo "ALL PASS (logs in $WORK)" || echo "FAILED (logs in $WORK)"
 exit $fail

@@ -58,6 +58,8 @@ Two languages
 Scope
 - Work one page or one section at a time, and check each before starting the next.
 - Write only the pages you were asked for. Propose other files, wait for a yes.
+- A decision you take because the owner left it to you is a proposal: say so on the page, with a row on the open-points page for the owner to settle, and in the changelog entry. Moving a requirements document to a ready status (Ready for dev, approved) belongs to its owner; leave the status as it is and say in your report that it is ready for their decision.
+- Do not revert, restore or delete a change you did not make: another agent or the user may be working in the same tree. Ask first.
 - State requirements, constraints and suggestions as what they are: a requirement is measurable, a constraint is a business fact, a suggestion is advice the reader may overrule.
 
 ## Done

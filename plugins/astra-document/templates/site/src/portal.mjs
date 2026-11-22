@@ -23,6 +23,11 @@
 //     "sections": [{ "id": "general", "title": { "en": "General", "vi": "Chung" } },
 //                  { "id": "mobile", "title": "Mobile", "summary": { "en": "The app", "vi": "Ứng dụng" }, "system": true }],
 //     "parts": [{ "id": "app-wireframe", "section": "mobile", "kind": "wireframe", "href": "/wireframe-app.html", "status": "draft" }]
+// A system with "placeholders": false keeps the order and the one-part-per-kind rule but shows no "Not yet" card
+// for a kind it lacks (a part declared "not-yet" still shows).
+//
+// "accent": "#e64a2e" (optional): the project colour for section titles, the card border on hover and the
+// keyboard focus ring. Without it they stay as they were.
 
 import path from 'node:path';
 
@@ -49,9 +54,27 @@ export function portalSections(cfg) {
   return p.sections.filter((s) => s && s.id && !seen.has(s.id) && seen.add(s.id)).map((s) => {
     const own = parts.filter((x) => x.section === s.id);
     if (!s.system) return { ...s, parts: own };
-    const byKind = Object.keys(SYSTEM_KINDS).map((kind) => own.find((x) => x.kind === kind) || { id: `${s.id}-${kind}`, kind, status: 'not-yet', placeholder: true });
+    const byKind = Object.keys(SYSTEM_KINDS).map((kind) => own.find((x) => x.kind === kind) || (s.placeholders === false ? null : { id: `${s.id}-${kind}`, kind, status: 'not-yet', placeholder: true })).filter(Boolean);
     return { ...s, parts: [...byKind, ...own.filter((x) => !SYSTEM_KINDS[x.kind])] };
-  }).filter((s) => s.system || s.parts.length);
+  }).filter((s) => (s.system && s.placeholders !== false) || s.parts.length);
+}
+
+// The background of Portal Home; an accent needs 3:1 contrast on it.
+export const PAGE_BACKGROUND = '#f6f7f8';
+// portal.accent when it is a hex colour (#rgb or #rrggbb), else ''.
+export const ACCENT = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+export const portalAccent = (cfg) => (typeof cfg.portal?.accent === 'string' && ACCENT.test(cfg.portal.accent.trim()) ? cfg.portal.accent.trim() : '');
+
+// WCAG contrast ratio of two hex colours.
+export function contrast(a, b) {
+  const lum = (hex) => {
+    let h = hex.slice(1);
+    if (h.length === 3) h = h.replace(/./g, '$&$&');
+    const [r, g, bl] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
 }
 
 const T = {
@@ -209,6 +232,7 @@ export function renderPortalHome(cfg, locale) {
   ].filter(Boolean).join(' · ');
   const statusLabel = { ready: t.ready, draft: t.draftStatus, 'not-yet': t['not-yet'] };
   const sections = portalSections(cfg);
+  const accent = portalAccent(cfg);
   // Without sections the cards are the page's second level; in sections, the third.
   const h = sections[0].title ? 'h3' : 'h2';
   const card = (part) => {
@@ -231,7 +255,7 @@ export function renderPortalHome(cfg, locale) {
 <title>${esc(title)}</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f6f7f8;color:#1c1e21;line-height:1.5}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:${PAGE_BACKGROUND};color:#1c1e21;line-height:1.5}
   .wrap{max-width:1080px;margin:0 auto;padding:40px 24px}
   header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:28px}
   h1{font-size:30px}
@@ -254,7 +278,10 @@ export function renderPortalHome(cfg, locale) {
   .tags span{border:1px solid #dadde1;border-radius:999px;padding:1px 8px;color:#525860}
   .tags .version{margin-left:auto;border-color:transparent;font-variant-numeric:tabular-nums}
   .status.ready{border-color:#2e8555;color:#2e8555}
-  .status.draft{border-color:#a96b00;color:#a96b00}
+  .status.draft{border-color:#a96b00;color:#a96b00}${accent ? `
+  h2.section{color:${accent}}
+  a.card:hover{border-color:${accent}}
+  a.card:focus-visible{outline-color:${accent}}` : ''}
 </style>
 </head>
 <body>

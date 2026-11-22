@@ -7,7 +7,9 @@
 //   portal-config                  a part lacks an id, a title or a known status; a ready or draft part has no
 //                                  href; an href is neither a full URL nor a path from the site root; ids repeat;
 //                                  with sections: a section id repeats, a part names no section or an unknown one,
-//                                  a kind is unknown or appears twice in one system
+//                                  a kind is unknown or appears twice in one system; "system" or "placeholders"
+//                                  is not true or false; portal.accent is not a hex colour (#rgb or #rrggbb)
+//   portal-accent-contrast         (warning) portal.accent has less than 3:1 contrast on the page background
 //   portal-home-missing            the build ran and Portal Home was not written (the site template predates
 //                                  the portal: run doc-init --update)
 //   portal-home-stale              Portal Home or requirements.json differs from what the config and the
@@ -28,7 +30,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from '../templates/site/src/site-config.mjs';
-import { PART_STATUS, SYSTEM_KINDS, pageRequirements, partTitle, pick, renderPortalHome, requirementRegex, requirementsJson } from '../templates/site/src/portal.mjs';
+import { PAGE_BACKGROUND, PART_STATUS, SYSTEM_KINDS, contrast, portalAccent, pageRequirements, partTitle, pick, renderPortalHome, requirementRegex, requirementsJson } from '../templates/site/src/portal.mjs';
 import { pagePath } from '../templates/site/src/site-config.mjs';
 import { excludeMatcher, makeMatcher, parseArgs, parsePage, publishedPages, toPosix } from './lib/util.mjs';
 
@@ -134,6 +136,8 @@ export function checkPortal(cfg, isExcluded, built) {
       if (!s || !s.id) { add('portal-config', cfgShown, `section ${i + 1} has no id`); continue; }
       if (ids.has(s.id)) { add('portal-config', cfgShown, `section "${s.id}" is declared twice`); continue; }
       if (!pick(s.title, 'en')) add('portal-config', cfgShown, `section "${s.id}" has no title`);
+      for (const key of ['system', 'placeholders']) if (s[key] != null && typeof s[key] !== 'boolean') add('portal-config', cfgShown, `section "${s.id}" has ${key} ${JSON.stringify(s[key])}; use true or false`);
+      if (s.placeholders != null && !s.system) add('portal-config', cfgShown, `section "${s.id}" sets placeholders but is not a system ("system": true); only a system shows "Not yet" cards`);
       ids.set(s.id, s);
     }
     const kinds = Object.keys(SYSTEM_KINDS);
@@ -151,6 +155,10 @@ export function checkPortal(cfg, isExcluded, built) {
       else taken.set(key, part.id);
     }
     for (const s of ids.values()) if (s.system) systems.push(`${s.id} ${kinds.filter((k) => taken.has(`${s.id}/${k}`) && parts.find((x) => x?.id === taken.get(`${s.id}/${k}`))?.status !== 'not-yet').length}/${kinds.length}`);
+  }
+  if (p.accent != null) {
+    if (!portalAccent(cfg)) add('portal-config', cfgShown, `portal.accent is ${JSON.stringify(p.accent)}; use a hex colour such as "#e64a2e"`);
+    else if (contrast(portalAccent(cfg), PAGE_BACKGROUND) < 3) warnings.push({ rule: 'portal-accent-contrast', file: cfgShown, message: `portal.accent ${portalAccent(cfg)} has ${contrast(portalAccent(cfg), PAGE_BACKGROUND).toFixed(2)}:1 contrast on the page background ${PAGE_BACKGROUND}; section titles need at least 3:1, pick a darker colour` });
   }
   for (const locale of ['en', 'vi']) {
     const home = pick(p.home, locale);
