@@ -766,6 +766,7 @@ setcfg docsVersion '""'; setcfg docsStatus '""'; setcfg docsChangelog '""'; rm -
 echo "15. Astra Project Portal"
 hasnt repo/astra-docs/build/index.html 'Project home' "without portal the navbar has no Project menu"
 hasnt repo/astra-docs/build/index.html 'data-portal-home' "without portal the site name keeps its own link"
+hasnt repo/astra-docs/build/index.html 'portal-home-icon' "and shows no home icon"
 # The default base URL: the part links share the site's URL space and must not count as broken links.
 setcfg baseUrl '"/"'
 FP="$ROOT/tests/fixture-portal"
@@ -835,6 +836,9 @@ grep -qE 'id="?REQ-2"?[ >]' "$REPO/astra-docs/build/product/requirements/index.h
 has repo/astra-docs/build/index.html 'Project home' "the docs navbar has the Project menu"
 grep -qE '<a href="?/en/"?[^>]*navbar__brand[^>]*data-portal-home' "$REPO/astra-docs/build/index.html" && ok "the site name leads back to Portal Home" || bad "the site name leads back to Portal Home"
 grep -qE '<a href="?/"?[^>]*navbar__brand[^>]*data-portal-home' "$REPO/astra-docs/build/vi/index.html" && ok "in the reader's language" || bad "the Vietnamese site name leads to the Vietnamese Portal Home"
+grep -qE 'data-portal-home[^>]*title="?Portal Home"?[^>]*><svg class="?portal-home-icon' "$REPO/astra-docs/build/index.html" && ok "a home icon before the site name shows it leads to Portal Home" || { bad "a home icon before the site name shows it leads to Portal Home"; grep -oE '<a[^>]*data-portal-home[^>]*>.{0,120}' "$REPO/astra-docs/build/index.html" | head -1; }
+grep -qE 'data-portal-home[^>]*title="?Trang dự án"?' "$REPO/astra-docs/build/vi/index.html" && ok "the link is named in Vietnamese" || bad "the link is named in Vietnamese"
+grep -qE 'portal-home-icon[^>]*aria-hidden' "$REPO/astra-docs/build/index.html" && ok "the icon is hidden from screen readers" || bad "the icon is hidden from screen readers"
 grep -qE 'navbar__link[^>]*>Docs</a>' "$REPO/astra-docs/build/index.html" && ok "a Docs item keeps the docs home one click away" || bad "a Docs item keeps the docs home one click away"
 grep -qE 'navbar__link[^>]*>Tài liệu</a>' "$REPO/astra-docs/build/vi/index.html" && ok "labelled in Vietnamese on the Vietnamese site" || bad "Docs item labelled in Vietnamese"
 has repo/astra-docs/build/index.html 'href=/en/catalog.html>Screen catalog</a>' "the menu links to a part outside the docs site"

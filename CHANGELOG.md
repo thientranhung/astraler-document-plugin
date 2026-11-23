@@ -17,6 +17,10 @@
 - Prototype Explainer template: the designer's prototype live in the middle of the UX Explainer layout, a selector to screen map in the docs repo, and a check that runs the page's own screen detection and exits 1 when it drifts. One project has a working version to draw from.
 - A Codex review of translations is not built. Use `doc-reader-test --locale vi` first to judge translation quality.
 
+## 0.20.0 (2026-11-23)
+
+- With `portal.home` set, the site name in the docs navbar has a small home icon before it and the tooltip "Portal Home" ("Trang dự án" in Vietnamese), so a reader sees that it leads back to Portal Home. The icon takes the navbar's text colour, so it follows light and dark mode, and is hidden from screen readers, which read the link's name. A site without a portal is unchanged. The icon comes from the site's `src/theme/Logo`, so an existing site needs `doc-init --update`; a project that added the icon in its staging can drop that patch.
+
 ## 0.19.0 (2026-11-22)
 
 - `portal.accent` gives Portal Home the project's colour: `"accent": "#e64a2e"` colours the section titles, the card border on hover and the keyboard focus ring, so a section title no longer looks like a card title. Without it the page stays as it was. doc-check fails on a value that is not a hex colour (`#rgb` or `#rrggbb`) and warns (`portal-accent-contrast`) when the colour has less than 3:1 contrast on the page background. The renderer lives in the site, so an existing site needs `doc-init --update`; a project that patched the colour into its staging can drop the patch afterwards.
